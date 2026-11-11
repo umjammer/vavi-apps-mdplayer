@@ -5,20 +5,24 @@
 package mdplayer.driver.sid;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.OutputStream;
+import java.io.FileOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 
+import libsidplay.common.EventScheduler;
 import libsidplay.common.SamplingRate;
 import libsidplay.config.IConfig;
 import libsidplay.sidtune.SidTune;
+import mdplayer.lib.sid.PlayerUtil;
+import mdplayer.lib.sid.PlayerUtil.PcmSink;
 import sidplay.Player;
-import sidplay.audio.Audio;
-import sidplay.audio.AudioDriver;
-import sidplay.audio.JWAVDriver.JWAVStreamDriver;
+import sidplay.audio.exceptions.SongEndException;
 import sidplay.ini.IniConfig;
-import sidplay.player.State;
+
+import static mdplayer.lib.sid.PlayerUtil.playerOpen;
+import static sidplay.player.State.OPEN;
+import static sidplay.player.State.PLAY;
+import static sidplay.player.State.START;
 
 
 /**
@@ -41,34 +45,21 @@ class JsidplayDiagTest {
 
         SidTune sidTune = SidTune.load("ref", new ByteArrayInputStream(data));
         IConfig sidConfig = new IniConfig();
-        sidConfig.getAudioSection().setAudio(Audio.STREAM);
+//        sidConfig.getAudioSection().setAudio(Audio.STREAM);
         sidConfig.getAudioSection().setSamplingRate(SamplingRate.LOW); // 44100
 
         Player sidPlayer = new Player(sidConfig);
         sidPlayer.setTune(sidTune);
 
-        AudioDriver ad = sidConfig.getAudioSection().getAudio().getAudioDriver();
-        if (!(ad instanceof JWAVStreamDriver streamDriver)) {
-            throw new IllegalStateException("Driver=" + ad);
-        }
+        PcmSink sink = new PcmSink();
+        sidPlayer.setAudioDriver(sink);
 
-        java.io.FileOutputStream rawOut = outRaw != null ? new java.io.FileOutputStream(outRaw) : null;
-        OutputStream os = new OutputStream() {
-            @Override public void write(int b) throws IOException {}
-            @Override public void write(byte[] b, int off, int len) throws IOException {
-                // jWAV writes a WAV stream; skip header bytes (first 44) on first chunk
-                int skip = headerSkipped ? 0 : Math.min(len, 44);
-                if (rawOut != null) rawOut.write(b, off + skip, len - skip);
-                headerSkipped = true;
-            }
-            boolean headerSkipped = false;
-        };
-        streamDriver.setOut(os);
-
-        sidPlayer.play(sidTune);
-        while (sidPlayer.stateProperty().get() != State.PLAY) {
-            Thread.sleep(10L);
-        }
+        sidPlayer.stopC64();
+        sidPlayer.setTune(sidTune);
+        sidPlayer.stateProperty().set(OPEN);
+        playerOpen(sidPlayer, sidConfig, sidTune);
+        sidPlayer.stateProperty().set(START);
+        sidPlayer.stateProperty().set(PLAY);
 
         // mute voices for chip 0
         if (muteMode == 1) { // only v0 -> mute v1, v2
@@ -82,9 +73,29 @@ class JsidplayDiagTest {
             sidPlayer.configureSID(0, sid -> sid.setVoiceMute(1, true));
         }
 
-        Thread.sleep(durationMs);
-        sidPlayer.stopC64();
-        if (rawOut != null) rawOut.close();
+        int targetBytes = 44100 * 4 * durationMs / 1000;
+        int written = 0;
+        EventScheduler scheduler = sidPlayer.getC64().getEventScheduler();
+        try (FileOutputStream rawOut = outRaw != null ? new FileOutputStream(outRaw) : null) {
+            try {
+                while (written < targetBytes && sidPlayer.stateProperty().get() == PLAY) {
+                    while (sink.available() == 0 && sidPlayer.stateProperty().get() == PLAY) {
+                        scheduler.clock();
+                    }
+                    byte[] chunk = sink.drain();
+                    if (chunk.length > 0) {
+                        if (rawOut != null) rawOut.write(chunk);
+                        written += chunk.length;
+                    }
+                }
+            } catch (SongEndException e) {
+                sidPlayer.getTimer().end();
+                byte[] chunk = sink.drain();
+                if (chunk.length > 0 && rawOut != null) rawOut.write(chunk);
+            }
+        } finally {
+            PlayerUtil.playerClose(sidPlayer);
+        }
         System.out.println("done");
         System.exit(0);
     }

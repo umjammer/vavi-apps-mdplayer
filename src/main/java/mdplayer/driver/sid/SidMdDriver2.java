@@ -174,6 +174,7 @@ private static final int INTERVAL = 1024;
         int c = 0;
 
         try {
+            sid.pull(sampleCount);
             for (int i = 0; i < sampleCount / 2 && !sid.deque.isEmpty(); i++) {
                 processOneFrame();
                 buffer[c + 0] = sid.deque.take();
