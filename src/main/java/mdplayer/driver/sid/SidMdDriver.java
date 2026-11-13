@@ -5,7 +5,6 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -18,9 +17,6 @@ import mdplayer.lib.sid.Sid;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidTuneInfo.Model;
 import mdplayer.driver.BasePlugin;
 import mdsound.np.LoopDetector;
-import musicDriverInterface.MetaData;
-import musicDriverInterface.MetaData.Tag;
-import vavi.util.ByteUtil;
 
 import static java.lang.System.getLogger;
 
@@ -30,7 +26,7 @@ import static java.lang.System.getLogger;
  *
  * @author kumatan
  */
-public class SidMdDriver extends BaseDriver implements SidDriver {
+public class SidMdDriver extends SidDriver {
 
     private static final Logger logger = getLogger(SidMdDriver.class.getName());
 
@@ -40,55 +36,6 @@ public class SidMdDriver extends BaseDriver implements SidDriver {
         super(plugin);
 
         this.sid = new Sid();
-    }
-
-    @Override
-    public MetaData retrieveMetaData(byte[] buf, Object... args) {
-        if (buf == null) return null;
-
-        if (ByteUtil.readLeInt(buf, 0) != Sid.FCC_PSID && ByteUtil.readLeInt(buf, 0) != Sid.FCC_RSID) {
-            return null;
-        }
-
-        sid.songs = ByteUtil.readBeShort(buf, 0x0e) & 0xffff;
-
-        MetaData md = new MetaData();
-        try {
-            md.set(Tag.Title, new String(buf, 0x16, 32, StandardCharsets.US_ASCII).trim());
-        } catch (Exception e) {
-            logger.log(Level.ERROR, e.getMessage(), e);
-        }
-        try {
-            int idx = md.getFirst(Tag.Title).indexOf((char) 0);
-            if (idx != -1) md.set(Tag.Title, md.getFirst(Tag.Title).substring(0, idx));
-        } catch (Exception e) {
-            logger.log(Level.ERROR, e.getMessage(), e);
-        }
-        try {
-            md.set(Tag.Composer, new String(buf, 0x36, 32, StandardCharsets.US_ASCII).trim());
-        } catch (Exception e) {
-            logger.log(Level.ERROR, e.getMessage(), e);
-        }
-        try {
-            int idx = md.getFirst(Tag.Composer).indexOf((char) 0);
-            if (idx != -1) md.set(Tag.Composer, md.getFirst(Tag.Composer).substring(0, idx));
-        } catch (Exception e) {
-            logger.log(Level.ERROR, e.getMessage(), e);
-        }
-        try {
-            md.set(Tag.Note, new String(buf, 0x56, 32, StandardCharsets.US_ASCII).trim());
-        } catch (Exception e) {
-            logger.log(Level.ERROR, e.getMessage(), e);
-        }
-        try {
-            int idx = md.getFirst(Tag.Note).indexOf((char) 0);
-            if (idx != -1) md.set(Tag.Note, md.getFirst(Tag.Note).substring(0, idx));
-        } catch (Exception e) {
-            logger.log(Level.ERROR, e.getMessage(), e);
-        }
-        md.set(Tag.NumberOfSongs, String.valueOf(sid.songs));
-
-        return md;
     }
 
     /**
@@ -386,7 +333,7 @@ logger.log(Level.DEBUG, "end: gave up after %ds".formatted(maxPlayTime));
 
     private void setSong(int songNo) {
         sid.song = songNo;
-logger.log(Level.INFO, "songNo: " + sid.song + " / " + sid.songs);
+logger.log(Level.INFO, "songNo: " + sid.song + " / " + songs);
         if (sid.tune != null) {
             sid.tune.selectSong(sid.song);
             sid.tuneInfo = sid.tune.getInfo();
@@ -394,11 +341,6 @@ logger.log(Level.INFO, "songNo: " + sid.song + " / " + sid.songs);
                 sid.engine.load(sid.tune);
             }
         }
-    }
-
-    @Override
-    public int getSongs() {
-        return sid.songs;
     }
 
     @Override
