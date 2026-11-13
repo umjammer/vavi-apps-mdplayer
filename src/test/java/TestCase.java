@@ -108,6 +108,10 @@ class TestCase {
     String ndpDir;
     @Property(name = "mdplayer.musica.dir")
     String musicaDir;
+    @Property(name = "mdplayer.sid.driver")
+    int sidDriver;
+    @Property(name = "mdplayer.nsf.driver")
+    int nsfDriver;
     @Property(name = "muap.dir.dta")
     String muapDirDta;
     @Property(name = "muap.dir.pcm")
@@ -175,6 +179,8 @@ class TestCase {
             System.setProperty("mdplayer.ndp.dir", ndpDir);
             // musica
             System.setProperty("mdplayer.musica.dir", musicaDir);
+            // sid
+            System.setProperty("mdplayer.sid.driver", String.valueOf(sidDriver));
             // muap
             System.setProperty("muap.dir.dta", muapDirDta);
             System.setProperty("muap.dir.pcm", muapDirPcm);
@@ -213,6 +219,8 @@ Debug.println("settings\n" +
         "mdplayer.mgs.dir: " + System.getProperty("mdplayer.mgs.dir") + "\n" +
         "mdplayer.ndp.dir: " + System.getProperty("mdplayer.ndp.dir") + "\n" +
         "mdplayer.musica.dir: " + System.getProperty("mdplayer.musica.dir") + "\n" +
+        "mdplayer.sid.driver: " + System.getProperty("mdplayer.sid.driver") + "\n" +
+        "mdplayer.nsf.driver: " + System.getProperty("mdplayer.nsf.driver") + "\n" +
         "vavi.sound.ma7.path: " + System.getProperty("vavi.sound.ma7.path") + "\n" +
         "muap.dir.dta: " + System.getProperty("muap.dir.dta") + "\n" +
         "muap.dir.pcm: " + System.getProperty("muap.dir.pcm") + "\n" +
