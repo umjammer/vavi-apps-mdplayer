@@ -41,7 +41,7 @@ public class NSFFileFormat extends BaseFileFormat {
 
     @Override
     public MetaData getMetaData() {
-        return new NsfMdDriver().retrieveMetaData(this.srcBuf);
+        return NsfDriver.readHeader(this.srcBuf);
     }
 
     @Override

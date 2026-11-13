@@ -15,8 +15,6 @@ import mdplayer.driver.BaseDriver;
 import mdplayer.lib.nsf.Nsf2;
 import mdplayer.driver.BasePlugin;
 import musicDriverInterface.MetaData;
-import musicDriverInterface.MetaData.Tag;
-import vavi.util.ByteUtil;
 
 import static java.lang.System.getLogger;
 
@@ -27,7 +25,7 @@ import static java.lang.System.getLogger;
  * @author <a href="mailto:umjammer@gmail.com">Naohide Sano</a> (nsano)
  * @version 0.00 2026-04-01 nsano initial version <br>
  */
-public class NsfMdDriver2 extends BaseDriver implements NsfDriver {
+public class NsfMdDriver2 extends NsfDriver {
 
     private static final Logger logger = getLogger(NsfMdDriver2.class.getName());
 
@@ -48,30 +46,10 @@ public class NsfMdDriver2 extends BaseDriver implements NsfDriver {
 
     @Override
     public MetaData retrieveMetaData(byte[] buf, Object... args) {
-        if (ByteUtil.readLeInt(buf, 0) != Nsf2.FCC_NSF) {
-            // NSFe is not supported for now
-            logger.log(Level.WARNING, "NSFe not supported.");
-            return null;
+        MetaData md = readHeader(buf);
+        if (md != null) {
+            nsf.initInfo(buf);
         }
-
-        if (buf.length < 0x80) { // no header?
-            logger.log(Level.WARNING, "no header?");
-            return null;
-        }
-
-        nsf.initInfo(buf);
-
-        MetaData md = new MetaData();
-        md.set(Tag.GameTitle, nsf.title);
-        md.set(Tag.GameTitleJ, nsf.title);
-        md.set(Tag.Composer, nsf.artist);
-        md.set(Tag.ComposerJ, nsf.artist);
-        md.set(Tag.Title, nsf.title);
-        md.set(Tag.TitleJ, nsf.title);
-        md.set(Tag.GameSystem, nsf.copyright);
-        md.set(Tag.GameSystemJ, nsf.copyright);
-        md.set(Tag.NumberOfSongs, String.valueOf(nsf.songs));
-
         return md;
     }
 
