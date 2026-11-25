@@ -61,7 +61,7 @@ import static java.lang.System.getLogger;
  * @author <a href="mailto:umjammer@gmail.com">Naohide Sano</a> (nsano)
  * @version 0.00 2026-09-21 nsano initial version <br>
  */
-public class SmafDriver2 extends BaseDriver {
+public class SmafDriver2 extends BaseSmafDriver {
 
     private static final Logger logger = getLogger(SmafDriver2.class.getName());
 
@@ -103,43 +103,23 @@ public class SmafDriver2 extends BaseDriver {
         super(plugin);
     }
 
-    public SmafDriver2() {
-        this(null); // gross
-    }
-
     @Override
     public MetaData retrieveMetaData(byte[] buf, Object... args) {
-        SmafFile smaf;
-        try {
-            smaf = SmafFile.decode(buf);
-        } catch (IOException e) {
-logger.log(Level.DEBUG, "not a smaf: " + e.getMessage());
-            return null;
+        MetaData md = readHeader(buf);
+        if (md != null) {
+            // the generation the file was made for, which is not what sounds it any more
+            md.set(Tag.GameSystem, "SMAF " + md.getFirst(Tag.Chip));
+            // whatever generation that is, the MA-7 is what plays it here; the driver registers no
+            // chip, so this is what names the sound source on the fmdsp header
+            md.set(Tag.Chip, SmafFile.Format.MA7.label);
         }
-
-        MetaData md = new MetaData();
-        String title = smaf.getTitle() != null ? smaf.getTitle() : "";
-        md.set(Tag.Title, title);
-        md.set(Tag.TitleJ, title);
-        set(md, Tag.Composer, smaf.getComposer());
-        set(md, Tag.ComposerJ, smaf.getComposer());
-        set(md, Tag.Maker, smaf.getCopyright());
-        set(md, Tag.Note, smaf.getComment());
-        md.set(Tag.NumberOfSongs, "1");
-        // the generation the file was made for, which is not what sounds it any more
-        md.set(Tag.GameSystem, "SMAF " + smaf.getFormat().label);
-        // whatever generation that is, the MA-7 is what plays it here; the driver registers no
-        // chip, so this is what names the sound source on the fmdsp header
-        md.set(Tag.Chip, SmafFile.Format.MA7.label);
-
         this.metaData = md;
         return md;
     }
 
-    private static void set(MetaData md, Tag tag, String value) {
-        if (value != null && !value.isEmpty()) {
-            md.set(tag, value);
-        }
+    @Override
+    public void release() {
+        stopSynth();
     }
 
     /** the channels as the song has left them so far */

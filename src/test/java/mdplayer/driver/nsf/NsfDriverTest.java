@@ -7,6 +7,7 @@
 package mdplayer.driver.nsf;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -20,9 +21,21 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
  */
 class NsfDriverTest {
 
+    /** what the run was started with, for the tests after these */
+    private String saved;
+
+    @BeforeEach
+    void setUp() {
+        saved = System.clearProperty("mdplayer.nsf.driver");
+    }
+
     @AfterEach
     void tearDown() {
-        System.clearProperty("mdplayer.nsf.driver");
+        if (saved != null) {
+            System.setProperty("mdplayer.nsf.driver", saved);
+        } else {
+            System.clearProperty("mdplayer.nsf.driver");
+        }
     }
 
     @Test

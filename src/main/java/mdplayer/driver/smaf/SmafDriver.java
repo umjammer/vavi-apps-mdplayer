@@ -15,9 +15,7 @@ import mdplayer.Common.EnmModel;
 import mdplayer.driver.BaseDriver;
 import mdplayer.driver.BasePlugin;
 import mdplayer.lib.smaf.MmfToolPlayer;
-import mdplayer.lib.smaf.SmafFile;
 import musicDriverInterface.MetaData;
-import musicDriverInterface.MetaData.Tag;
 
 import static java.lang.System.getLogger;
 
@@ -38,7 +36,7 @@ import static java.lang.System.getLogger;
  * @author <a href="mailto:umjammer@gmail.com">Naohide Sano</a> (nsano)
  * @version 0.00 2026-08-10 nsano initial version <br>
  */
-public class SmafDriver extends BaseDriver {
+public class SmafDriver extends BaseSmafDriver {
 
     private static final Logger logger = getLogger(SmafDriver.class.getName());
 
@@ -78,40 +76,16 @@ public class SmafDriver extends BaseDriver {
         super(plugin);
     }
 
-    public SmafDriver() {
-        this(null); // gross
-    }
-
     @Override
     public MetaData retrieveMetaData(byte[] buf, Object... args) {
-        SmafFile smaf;
-        try {
-            smaf = SmafFile.decode(buf);
-        } catch (IOException e) {
-logger.log(Level.DEBUG, "not a smaf: " + e.getMessage());
-            return null;
-        }
-
-        MetaData md = new MetaData();
-        String title = smaf.getTitle() != null ? smaf.getTitle() : "";
-        md.set(Tag.Title, title);
-        md.set(Tag.TitleJ, title);
-        set(md, Tag.Composer, smaf.getComposer());
-        set(md, Tag.ComposerJ, smaf.getComposer());
-        set(md, Tag.Maker, smaf.getCopyright());
-        set(md, Tag.Note, smaf.getComment());
-        md.set(Tag.NumberOfSongs, "1");
-        // the driver registers no chip, so this is what names it on the fmdsp header
-        md.set(Tag.Chip, smaf.getFormat().label);
-
+        MetaData md = readHeader(buf);
         this.metaData = md;
         return md;
     }
 
-    private static void set(MetaData md, Tag tag, String value) {
-        if (value != null && !value.isEmpty()) {
-            md.set(tag, value);
-        }
+    @Override
+    public void release() {
+        stopPlayer();
     }
 
     @Override

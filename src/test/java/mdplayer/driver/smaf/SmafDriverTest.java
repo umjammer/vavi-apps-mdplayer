@@ -59,7 +59,7 @@ class SmafDriverTest {
         assertEquals(SmafFile.Format.MA2, file.getFormat());
         assertEquals("Love Motion", file.getTitle());
 
-        MetaData md = new SmafDriver().retrieveMetaData(Files.readAllBytes(mmf));
+        MetaData md = new SmafDriver(null).retrieveMetaData(Files.readAllBytes(mmf));
         assertNotNull(md);
         assertEquals("Love Motion", md.getFirst(Tag.Title));
         assertEquals("MA-2", md.getFirst(Tag.Chip));
@@ -77,7 +77,7 @@ class SmafDriverTest {
 
     @Test
     void playsThroughTheDriver() throws Exception {
-        assumeTrue(SmafPlugin.DRIVER == SmafDriver.class, "SmafPlugin builds " + SmafPlugin.DRIVER.getSimpleName());
+        assumeTrue(BaseSmafDriver.driverClass() == SmafDriver.class, "SmafPlugin builds " + BaseSmafDriver.driverClass().getSimpleName() + ", set -D" + BaseSmafDriver.DRIVER_KEY + "=1");
         assumeTrue(MmfToolPlayer.isAvailable(),
                 "no mmftoolc.exe, set -D" + MmfToolPlayer.MMFTOOL_PATH_KEY + "=<dir>");
         assumeTrue(Files.exists(mmf), mmf + " is missing");
@@ -223,7 +223,7 @@ System.err.println("emulator thread, cores used:" + busy);
     @Test
     @EnabledIfSystemProperty(named = "vavi.test", matches = "diag")
     void aSecondSongCanBePlayedAfterTheFirst() throws Exception {
-        assumeTrue(SmafPlugin.DRIVER == SmafDriver.class, "SmafPlugin builds " + SmafPlugin.DRIVER.getSimpleName());
+        assumeTrue(BaseSmafDriver.driverClass() == SmafDriver.class, "SmafPlugin builds " + BaseSmafDriver.driverClass().getSimpleName() + ", set -D" + BaseSmafDriver.DRIVER_KEY + "=1");
         assumeTrue(MmfToolPlayer.isAvailable(),
                 "no mmftoolc.exe, set -D" + MmfToolPlayer.MMFTOOL_PATH_KEY + "=<dir>");
         assumeTrue(Files.exists(mmf), mmf + " is missing");
@@ -266,7 +266,7 @@ System.err.println("emulator thread, cores used:" + busy);
     @Test
     @EnabledIfSystemProperty(named = "vavi.test", matches = "diag")
     void aSongStoppedPartWayThroughDoesNotSpoilTheNext() throws Exception {
-        assumeTrue(SmafPlugin.DRIVER == SmafDriver.class, "SmafPlugin builds " + SmafPlugin.DRIVER.getSimpleName());
+        assumeTrue(BaseSmafDriver.driverClass() == SmafDriver.class, "SmafPlugin builds " + BaseSmafDriver.driverClass().getSimpleName() + ", set -D" + BaseSmafDriver.DRIVER_KEY + "=1");
         assumeTrue(MmfToolPlayer.isAvailable(),
                 "no mmftoolc.exe, set -D" + MmfToolPlayer.MMFTOOL_PATH_KEY + "=<dir>");
         assumeTrue(Files.exists(mmf), mmf + " is missing");

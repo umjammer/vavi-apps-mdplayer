@@ -41,7 +41,7 @@ public class SmafFileFormat extends BaseFileFormat {
 
     @Override
     public MetaData getMetaData() {
-        return new SmafDriver().retrieveMetaData(this.srcBuf);
+        return BaseSmafDriver.readHeader(this.srcBuf);
     }
 
     @Override

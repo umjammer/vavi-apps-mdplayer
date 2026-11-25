@@ -2,7 +2,8 @@
 
 smaf (.mmf) driver
 
-There are two of them, and `SmafPlugin` builds `SmafDriver2`.
+There are two of them. `SmafPlugin` builds `SmafDriver2` unless `-Dmdplayer.smaf.driver=1` asks
+for `SmafDriver` (see `BaseSmafDriver`).
 
 | driver        | sound source                                     | needs                         |
 |---------------|--------------------------------------------------|-------------------------------|
@@ -70,14 +71,9 @@ emulation of one guest cpu is serial, which is why a 24 core host shows 12% and 
 
 ### going back to it
 
-Three lines, all of them marked:
-
-* `SmafPlugin` — the type parameter, the `driverVirtual = ...` line in `prepare` (the old one is
-  commented out under it), the `stopPlayer()` line in `stop`, and the `DRIVER` constant the tests
-  of the driver that is not in use skip themselves against.
-
-Nothing else moves. Both fmdsp readers stay registered and each one only ever answers for its own
-driver, and `SmafDriverTest` / `SmafFmDspProbe` come back out of skip by themselves.
+`-Dmdplayer.smaf.driver=1`. Nothing else moves: both fmdsp readers stay registered and each one
+only ever answers for its own driver, and `SmafDriverTest` / `SmafFmDspProbe` come out of skip by
+themselves under that property (and the `SmafDriver2Test` cases that go through the plugin go into it).
 
 ## The visualizer
 
