@@ -55,6 +55,8 @@ public class Fmp7Plugin extends BasePlugin<Fmp7Driver> implements Compilable {
      */
     @Override
     public void compile() {
+        // the plugin is the one for every fmp7 song: an ".owi" after a ".mwi" would show the mml's
+        sourceMetaData = null;
         if (!fileFormat.isMml()) {
             return;
         }

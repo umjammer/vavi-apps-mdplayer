@@ -975,6 +975,11 @@ public class ChipFmDspSource implements FmDspDataSource, FftDataSource, LevelDat
      */
     private void state() {
         BaseDriver d = driver.get();
+        // a plugin that is shared between songs - FMP7's is - still hands out the last song's
+        // driver until its prepare() has made the new one, and that runs on the audio thread after
+        // this source was reset. The lines filled in from it in that window would never be
+        // replaced, commentOf keeping what a line has, so they go with the driver they came from
+        if (d != work) Arrays.fill(comments, null);
         work = d;
         if (d == null) return;
 
