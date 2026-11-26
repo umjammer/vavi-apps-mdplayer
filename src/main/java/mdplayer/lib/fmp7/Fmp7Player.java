@@ -464,6 +464,7 @@ logger.log(Level.DEBUG, "fmp7: leaving " + name + " behind: " + e.getMessage());
         }
         for (Fmp7File.WaveBank bank : banks) {
             String name = bank.name() + ".pwi";
+            // FMP7 asks for the bank by its unicode name, so a kanji one goes over as it is
             if (Files.exists(work.resolve(name))) {
                 continue;
             }
@@ -473,14 +474,6 @@ logger.log(Level.WARNING, "fmp7: " + name + " is nowhere to be found, and the so
         + " without it; -D" + PWI_PATH_KEY + "=<dir> says where to look");
                 continue;
             }
-            if (!isAscii(bank.name())) {
-                // it will go over under its own name and FMP7 will ask for it by that name, and
-                // the dos filesystem under the emulated drive does not carry those. Renaming it
-                // would mean writing over the name inside the song, which carries a checksum
-                // per chunk that there is no published way to recompute.
-logger.log(Level.WARNING, "fmp7: " + name + " is not named in ascii, and the emulated drive"
-        + " cannot carry that name; the song will not play");
-            }
             try {
                 Files.copy(found, work.resolve(name));
 logger.log(Level.DEBUG, "fmp7: " + name + " came from " + found.getParent());
@@ -488,16 +481,6 @@ logger.log(Level.DEBUG, "fmp7: " + name + " came from " + found.getParent());
 logger.log(Level.WARNING, "fmp7: cannot take " + found + ": " + e.getMessage());
             }
         }
-    }
-
-    /** a name the dos filesystem under the emulated drive can carry */
-    private static boolean isAscii(String name) {
-        for (int i = 0; i < name.length(); i++) {
-            if (name.charAt(i) > 0x7e || name.charAt(i) < 0x20) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /** the song's own directory, then the search path, then the directories beside the song's */
