@@ -337,6 +337,21 @@ logger.log(Level.DEBUG, "fmp7: the song ended after %.1fs".formatted(getSongMill
     }
 
     /**
+     * How much of FMP7's sound has been rendered out of here [frames at FMP7's own rate]: what
+     * has been taken from the player less what is still waiting in the buffer it was taken into.
+     * That buffer is filled a good deal at a time, so the player's own count moves in steps where
+     * this one moves with every frame. 0 before there is a player.
+     */
+    public long getRenderedFrames() {
+        Fmp7Player p = player;
+        if (p == null) {
+            return 0;
+        }
+        int pending = frameSize > 0 ? (sourceLen - sourcePos) / frameSize : 0;
+        return p.getConsumedFrames() - pending;
+    }
+
+    /**
      * Where in the song the frame about to be rendered falls [ms], or {@code NaN} while FMP7 has
      * not said enough for that to be known.
      */
