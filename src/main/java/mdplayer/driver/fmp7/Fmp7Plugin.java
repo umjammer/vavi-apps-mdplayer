@@ -76,6 +76,13 @@ logger.log(Level.WARNING, problem);
 
     @Override
     public void prepare() {
+        // this plugin is the one for every fmp7 song, and Audio#play prepares the next song before
+        // it stops the last one - which a song that ended by itself is never stopped at all, see
+        // Audio#stop. The driver about to be replaced may still have its machine up, and nothing
+        // would ever stop it after this: the new song would find the one machine slot taken.
+        if (driverVirtual != null) {
+            driverVirtual.stopPlayer();
+        }
         compile();
 
         driverVirtual = new Fmp7Driver(this);

@@ -310,6 +310,55 @@ System.err.printf("song %d: peak %d, %s%n", song, peak, p == null ? "no player" 
     }
 
     /**
+     * The next song prepared over one that is still on the machine, with nobody having stopped it.
+     * <p>
+     * That is what {@link Audio#play()} does: it prepares the new song first and stops the old one
+     * after, and the plugin is the same one for every fmp7 song. Neither {@link Audio#init} (the
+     * same plugin) nor {@link Audio#stop()} (a song that ended by itself is already "stopped")
+     * stops it, so prepare has to - or the old machine is left holding the one slot in the JVM
+     * and the next song dies with "a jdosbox machine is already running".
+     */
+    @Test
+    @EnabledIfSystemProperty(named = "vavi.test", matches = "diag")
+    void aSongPreparedOverAPlayingOneTakesItsPlace() throws Exception {
+        assumeTrue(Fmp7Player.isAvailable(),
+                "no FMP7.exe, set -D" + Fmp7Player.FMP7_PATH_KEY + "=<dir>");
+        assumeTrue(Files.exists(owi), owi + " is missing");
+
+        Setting.getInstance().getOutputDevice().setDeviceType(Common.DEV_Null);
+
+        BasePlugin<? extends BaseDriver> plugin = null;
+        try {
+            for (int song = 0; song < 2; song++) {
+                FileFormat format = FileFormat.getFileFormat(owi.toString());
+                format.load(new BufferedInputStream(Files.newInputStream(owi)), null);
+
+                @SuppressWarnings("unchecked")
+                BasePlugin<? extends BaseDriver> p = (BasePlugin<? extends BaseDriver>) format.getPlugin();
+                plugin = p;
+                plugin.setParams(format, Map.of("fileName", owi.toString()));
+                // no stop() of the song before: this is where it used to throw
+                plugin.prepare();
+
+                Fmp7Player player = ((Fmp7Driver) plugin.getDriver()).getPlayer();
+                assertNotNull(player, "song " + song + " has no player");
+                // let it get going, so the next prepare finds a machine that is really up
+                long deadline = System.currentTimeMillis() + 30_000;
+                while (!player.isSounding() && System.currentTimeMillis() < deadline) {
+                    plugin.getDriver().render(new short[2048], 0, 2048);
+                }
+System.err.printf("song %d: %s%n", song, player.getStatistics());
+                assertTrue(player.isSounding(), "song " + song + " never made a sound");
+            }
+        } finally {
+            if (plugin != null) {
+                plugin.stop();
+                plugin.close();
+            }
+        }
+    }
+
+    /**
      * Plays it the way the player itself does - through {@link Audio#play()}, which is the loop
      * the application runs, fade-out and all - and asks only that it comes back. A song that
      * "freezes at its end" is that call never returning: the driver can stop the song perfectly
