@@ -108,6 +108,8 @@ class TestCase {
     String ndpDir;
     @Property(name = "mdplayer.musica.dir")
     String musicaDir;
+    @Property(name = "mdplayer.fmp.driver")
+    int fmpDriver = 1;
     @Property(name = "mdplayer.sid.driver")
     int sidDriver;
     @Property(name = "mdplayer.nsf.driver")
@@ -173,6 +175,7 @@ class TestCase {
             // fmp
             System.setProperty("mdplayer.fmp.dir", fmpDir);
             System.setProperty("mdplayer.fmp.pvi", fmpPvi);
+            System.setProperty("mdplayer.fmp.driver", String.valueOf(fmpDriver));
             // zms
             System.setProperty("mdplayer.zms.dir", zmsDir);
             // mgsdrv
@@ -221,6 +224,7 @@ Debug.println("settings\n" +
         "mdplayer.pmd.pmd: " + System.getProperty("mdplayer.pmd.pmd") + "\n" +
         "mdplayer.fmp.dir: " + System.getProperty("mdplayer.fmp.dir") + "\n" +
         "mdplayer.fmp.pvi: " + System.getProperty("mdplayer.fmp.pvi") + "\n" +
+        "mdplayer.fmp.driver: " + System.getProperty("mdplayer.fmp.driver") + "\n" +
         "mdplayer.zms.dir: " + System.getProperty("mdplayer.zms.dir") + "\n" +
         "mdplayer.mgs.dir: " + System.getProperty("mdplayer.mgs.dir") + "\n" +
         "mdplayer.ndp.dir: " + System.getProperty("mdplayer.ndp.dir") + "\n" +

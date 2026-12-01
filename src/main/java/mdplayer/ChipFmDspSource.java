@@ -641,7 +641,7 @@ public class ChipFmDspSource implements FmDspDataSource, FftDataSource, LevelDat
                         baseNotes[row] = channel.note;
                         baseCents[row] = channel.note * 100 + channel.detune;
                     }
-                    status.key = keyOf(baseNotes[row]);
+                    status.key = keyOf(channel.mmlNote >= 0 ? channel.mmlNote : baseNotes[row]);
                     status.actualKey = keyOf(channel.note);
                     // what the frequency fluctuation display swings on: a sample whose rate is not
                     // a note has nothing to say here, its pitch drifting every snapshot by nature
@@ -666,8 +666,15 @@ public class ChipFmDspSource implements FmDspDataSource, FftDataSource, LevelDat
 
                 status.detune = channel.detune;
                 status.status = statusOf(row, channel);
+                if (channel.status != null) status.status = channel.status;
 
-                if (noteLength(row, status, channel.keyOn, channel.sounding, channel.note, channel.sampled)) {
+                boolean streaming = noteLength(row, status, channel.keyOn, channel.sounding, channel.note, channel.sampled);
+                if (channel.ticks >= 0) {
+                    // the driver counts its notes itself, in its own clock
+                    status.ticks = channel.ticks;
+                    status.ticksLeft = channel.ticksLeft;
+                    status.gate = channel.gate;
+                } else if (streaming) {
                     // streaming: the pitch is a playback rate, so the note it lands nearest is an
                     // artefact of the arithmetic and not something the song ever played
                     status.key = 0xff;

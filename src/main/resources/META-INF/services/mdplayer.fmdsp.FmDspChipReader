@@ -1,4 +1,5 @@
 mdplayer.fmdsp.Ym2608Reader
+mdplayer.fmdsp.FmDriverWorkReader
 mdplayer.fmdsp.Ym2612Reader
 mdplayer.fmdsp.Ym2610Reader
 mdplayer.fmdsp.Ym2203Reader

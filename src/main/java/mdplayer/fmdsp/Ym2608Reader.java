@@ -10,9 +10,11 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import mdplayer.chips.BaseChip;
 import mdplayer.chips.Ym2608Chip;
+import mdplayer.driver.BaseDriver;
 import vavi.sound.visualizer.fmdsp.LevelDataSource.Pan;
 import vavi.sound.visualizer.fmdsp.TrackDetail;
 
@@ -34,6 +36,27 @@ public class Ym2608Reader extends OpnFmReader {
     private final int[][] prevRhythmVolumes = new int[6][2];
     private int prevRhythmReg;
     private boolean rhythmActive;
+
+    /** the driver playing, see {@link #standsAside} */
+    protected Supplier<BaseDriver> driver;
+
+    @Override
+    public void bind(Supplier<BaseDriver> driver) {
+        this.driver = driver;
+    }
+
+    @Override
+    public boolean ready() {
+        return super.ready() && !standsAside();
+    }
+
+    /**
+     * A driver that keeps its own track status is shown by {@link FmDriverWorkReader}, which reads
+     * this same chip and knows the MML besides - two readers of one chip would show it twice.
+     */
+    protected boolean standsAside() {
+        return driver != null && driver.get() instanceof FmDriverWorkSource s && s.fmDriverWork() != null;
+    }
 
     @Override
     protected Ym2608Chip chip() {
