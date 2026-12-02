@@ -53,6 +53,7 @@ mdplayer.fmdsp.Es5505Reader
 mdplayer.fmdsp.PwmReader
 mdplayer.fmdsp.YmReader
 mdplayer.fmdsp.HvlReader
+mdplayer.fmdsp.OrganyaReader
 mdplayer.fmdsp.AhxReader
 mdplayer.fmdsp.SidReader
 mdplayer.fmdsp.MidiReader

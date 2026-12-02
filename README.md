@@ -61,6 +61,7 @@ this is a fork of [MDPlayer](https://github.com/kuma4649/MDPlayer)
 | SMAF                            | YAMAHA MA-7      |       ✅️       |    -     | built-in              | [vavi-apps-mfiplayer](https://github.com/umjammer/vavi-apps-mfiplayer)                         |                                                                                   |
 | OWI/MWI                         | Windows FMP7     |       ✅️       |    ✅️    | built-in*             | [jDOSBox](https://github.com/umjammer/jDOSBox), [FMP7](http://fmpdoc.fmp.jp/fmp7/)             |                                                                                   |
 | MLD                             | DoCoMo MFi       |       ✅️       |    -     | built-in              | [vavi-apps-mfiplayer](https://github.com/umjammer/vavi-apps-mfiplayer)                         | autodetect MA-7/Fuetrek/BU8788KN                                                  |
+| ORG                             | Org Maker        |       ✅️       |    -     | built-in             | [organism](https://gitdab.com/LunarLambda/organism)                                            | Cave Story, Org-01..03                                                            |
 
 <sub>* at type: driver uses emulator</sub>
 

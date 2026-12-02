@@ -27,6 +27,7 @@ mdplayer.driver.mdsdrv.MdsPlugin
 mdplayer.driver.gbs.GbsPlugin
 mdplayer.driver.ahx.AhxPlugin
 mdplayer.driver.hvl.HvlPlugin
+mdplayer.driver.organya.OrganyaPlugin
 mdplayer.driver.ym.YmPlugin
 mdplayer.driver.psf.PsfPlugin
 mdplayer.driver.psf2.Psf2Plugin
