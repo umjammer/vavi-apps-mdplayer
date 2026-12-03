@@ -65,6 +65,10 @@ import mdsound.MDSound;
  *   mvn -o test-compile
  *   java -cp <cp> mdplayer.tool.VolumeBalanceCalibrator [--dry-run] [--seconds N]
  * }</pre>
+ * {@code --reference-dir <dir>} levels a chip to the original player's render of a one chip sample
+ * ({@code <dir>/<sample name>.wav}) instead of to the median chip: FUR against furnace's own renders
+ * of the furnace-chipruns, so that a song of several chips keeps furnace's balance between them.
+ * <p>
  * A driver that renders its songs on one of several sound sources ({@link MasterVolumeSub}, the mfi
  * driver) also gets a {@code <MasterVolumeSub type="yamaha:ma7">} per source, see
  * {@link #measureSubMasters}: {@code --sub-dir <dirs>} picks the songs for it at random from
@@ -129,6 +133,13 @@ final class VolumeBalanceCalibrator {
     /** explicit extra sample files (pathSep-separated) added on top of the local.properties scan */
     private static String[] extraFiles = new String[0];
 
+    /**
+     * when set, a sample {@code X.ext} with an {@code X.wav} here (the original player's render, e.g.
+     * furnace's own) levels its chips to that render rather than to the median chip, so the driver keeps
+     * the original's balance between chips; see {@link #referenceActive}
+     */
+    private static Path referenceDir = null;
+
     public static void main(String[] args) throws Exception {
         System.setProperty("java.awt.headless", "true");
         for (int i = 0; i < args.length; i++) {
@@ -141,6 +152,7 @@ final class VolumeBalanceCalibrator {
             case "--sub-dir" -> subDirs = args[++i].split(java.io.File.pathSeparator);
             case "--sub-count" -> subCount = Integer.parseInt(args[++i]);
             case "--files" -> extraFiles = args[++i].split(java.io.File.pathSeparator);
+            case "--reference-dir" -> referenceDir = Path.of(args[++i]);
             default -> { System.err.println("unknown arg: " + args[i]); return; }
             }
         }
@@ -267,6 +279,8 @@ final class VolumeBalanceCalibrator {
         Map<Class<? extends mdplayer.Chip>, Set<String>> chipTags = new LinkedHashMap<>();
         // chipClass -> accumulated isolated active-RMS values (one per sample it sounded in)
         Map<Class<? extends mdplayer.Chip>, List<Double>> chipRms = new LinkedHashMap<>();
+        // chipClass -> reference active RMS / isolated active RMS, one per sample with a reference render
+        Map<Class<? extends mdplayer.Chip>, List<Double>> chipRefRatio = new LinkedHashMap<>();
         List<Path> measured = new ArrayList<>(); // samples with per-chip measurements
         List<Path> playable = new ArrayList<>(); // any sample that loaded & rendered (incl. single-chip drivers)
 
@@ -282,13 +296,19 @@ final class VolumeBalanceCalibrator {
                 for (var t : tags.entrySet()) {
                     chipTags.computeIfAbsent(t.getKey(), k -> new LinkedHashSet<>()).addAll(t.getValue());
                 }
+                double ref = referenceActive(sample);
                 for (Class<? extends mdplayer.Chip> chip : tags.keySet()) {
                     double rms = measureIsolated(sample, tags, chip).active();
-                    System.out.printf("  %-24s %-12s active=%8.1f%n",
-                            sample.getFileName(), chip.getSimpleName(), rms);
+                    System.out.printf("  %-24s %-12s active=%8.1f%s%n",
+                            sample.getFileName(), chip.getSimpleName(), rms,
+                            ref > 0 ? "  reference=%8.1f".formatted(ref) : "");
                     if (rms >= SILENCE_RMS) {
                         chipRms.computeIfAbsent(chip, k -> new ArrayList<>()).add(rms);
                         covered.add(chip);
+                        // a reference render plays the whole sample: only a one chip sample says what a chip is
+                        if (ref >= SILENCE_RMS && tags.size() == 1) {
+                            chipRefRatio.computeIfAbsent(chip, k -> new ArrayList<>()).add(ref / rms);
+                        }
                     }
                 }
                 measured.add(sample);
@@ -321,20 +341,33 @@ final class VolumeBalanceCalibrator {
         // loudness is handled separately by the global downward MasterVolume leveling (phase 2).
         double tRef = median(avgRms.values());
 
+        // with reference renders: the gain that brings a chip to the original's level, less the median
+        // of those gains, so the reference keeps the balance and the global master the loudness
+        Map<Class<? extends mdplayer.Chip>, Double> refGain = new LinkedHashMap<>();
+        for (var e : chipRefRatio.entrySet()) {
+            double ratio = e.getValue().stream().mapToDouble(Double::doubleValue).average().orElse(0);
+            if (ratio > 0) refGain.put(e.getKey(), 40.0 * Math.log10(ratio));
+        }
+        double refMedian = refGain.isEmpty() ? 0 : median(refGain.values());
+
         Setting.Balance balance = new Setting.Balance();
         subs.forEach(balance::setMasterVolumeSub);
         System.out.printf("  --- %s balance (reference chip active rms=%.1f) ---%n", driver, tRef);
         for (var chip : chipTags.keySet()) {
             Double rms = avgRms.get(chip);
-            int gain = (rms == null || rms <= 0 || tRef <= 0)
+            Double ref = refGain.get(chip);
+            int gain = ref != null
+                    ? clampVol((int) Math.round(ref - refMedian))
+                    : (rms == null || rms <= 0 || tRef <= 0)
                     ? 0 // unmeasured / silent -> neutral
                     : clampVol((int) Math.round(40.0 * Math.log10(tRef / rms)));
             // MAIN only: the sub-tags (FM/SSG/...) are *separate* multipliers on top of MAIN, so
             // writing the same gain to every tag would attenuate a multi-part chip twice (a YM2608
             // at -18 came out -18 dB instead of the -9 dB meant). Sub-tags stay 0 = part trim.
             balance.setVolume(MDSound.Chip.MAIN_TAG, chip, gain);
-            System.out.printf("      %-12s gain=%4d  tags=%s (written to %s)%n",
-                    chip.getSimpleName(), gain, chipTags.get(chip), MDSound.Chip.MAIN_TAG);
+            System.out.printf("      %-12s gain=%4d  tags=%s (written to %s)%s%n",
+                    chip.getSimpleName(), gain, chipTags.get(chip), MDSound.Chip.MAIN_TAG,
+                    ref != null ? " by reference" + (gain != (int) Math.round(ref - refMedian) ? ", clamped" : "") : "");
         }
 
         // measure the real full mix (all chips at computed gains); master leveling is global (phase 2)
@@ -643,6 +676,44 @@ final class VolumeBalanceCalibrator {
     }
 
     /** median of positive values (ignores zeros/unmeasured); 0 when none */
+    /**
+     * the active RMS of the first {@link #seconds} of the sample's reference render, as
+     * {@link #renderMeas} measures (16 bit, every channel, below {@link #NOISE_FLOOR} left out)
+     *
+     * @return 0 when there is no reference
+     */
+    static double referenceActive(Path sample) {
+        if (referenceDir == null) return 0;
+        String name = sample.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        Path wav = referenceDir.resolve((dot > 0 ? name.substring(0, dot) : name) + ".wav");
+        if (!Files.exists(wav)) return 0;
+        try (javax.sound.sampled.AudioInputStream ais = javax.sound.sampled.AudioSystem.getAudioInputStream(wav.toFile())) {
+            javax.sound.sampled.AudioFormat f = ais.getFormat();
+            if (f.getSampleSizeInBits() != 16 || f.getEncoding() != javax.sound.sampled.AudioFormat.Encoding.PCM_SIGNED) {
+                System.out.printf("  %s: not 16 bit pcm, no reference%n", wav.getFileName());
+                return 0;
+            }
+            long wanted = (long) (f.getSampleRate() * seconds) * f.getChannels();
+            byte[] b = ais.readNBytes((int) (wanted * 2));
+            java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(b)
+                    .order(f.isBigEndian() ? java.nio.ByteOrder.BIG_ENDIAN : java.nio.ByteOrder.LITTLE_ENDIAN);
+            double sumSq = 0;
+            long n = 0;
+            while (bb.remaining() >= 2) {
+                short s = bb.getShort();
+                if (Math.abs(s) >= NOISE_FLOOR) {
+                    sumSq += (double) s * s;
+                    n++;
+                }
+            }
+            return n == 0 ? 0 : Math.sqrt(sumSq / n);
+        } catch (Exception e) {
+            System.out.printf("  %s: %s, no reference%n", wav.getFileName(), e);
+            return 0;
+        }
+    }
+
     private static double median(Collection<Double> values) {
         double[] a = values.stream().mapToDouble(Double::doubleValue).filter(v -> v > 0).sorted().toArray();
         if (a.length == 0) return 0;

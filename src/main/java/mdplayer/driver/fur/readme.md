@@ -15,18 +15,17 @@ into `mdplayer.lib.fur`.
 
 ## systems
 
-played (39), each checked against a furnace render, see below
+played (40), each checked against a furnace render, see below
 
 | family   | systems                                                                         |
 |----------|---------------------------------------------------------------------------------|
 | FM       | YM2151, OPZ (YM2414), YM2203, YM2608, YM2610, YM2610B, YM2612, YM2413, VRC7, OPL, OPL2, OPL3, Y8950, OPL4 |
-| PSG      | SN76489, T6W28, AY-3-8910, SAA1099, POKEY                                       |
+| PSG      | SN76489, T6W28, AY-3-8910, AY8930, SAA1099, POKEY                               |
 | wave     | Game Boy, PC Engine, NES, FDS, SCC, SCC+, WonderSwan, Virtual Boy               |
 | PCM      | SegaPCM, RF5C68, MSM6258, MSM6295, GA20, K053260, X1-010, C140, C219, YMZ280B, MultiPCM, QSound |
 
 ported, not played
 
-* AY8930: the expanded mode is in neither mdsound nor libvgm, the chip run is near silent
 * ES5506: furnace disables its VGM ("removed from VGM due to faulty implementation"), libvgm's `es5506.c`
   is an empty stub and mdsound has only the ES5505; the port is unvalidated
 
@@ -42,22 +41,27 @@ per system, with furnace's own WAV renders as the reference
 
 * export each sample to VGM, render it with libvgm `vgm2wav`, and compare it with furnace's WAV:
   envelope correlation, rms, and the autocorrelation pitch of every 50 ms window
-* all 39 match in pitch, the envelope correlation is 0.96 .. 1.0
+* all 40 match in pitch, the envelope correlation is 0.96 .. 1.0 (AY8930 rendered by mdplayer, see below)
 * `FurDriverTest#play` plays each through mdplayer itself: sound, fmdsp channels and key-ons
   (`-Dfur.files=a.fur,b.fur`)
 
 ## levels
 
-libvgm's chip volumes are not furnace's mix; envelopes match, these levels do not
+`DefaultVolumeBalance_FUR.xml` is calibrated against furnace's own mix, not to equal loudness: each chip
+is levelled to furnace's render of its chip run (`VolumeBalanceCalibrator --reference-dir`), so a song
+of several chips keeps the balance its composer heard. Furnace's chips span 26 dB (OPL4 -36.7 dBFS ..
+MSM6258 -10.0), and MultiPCM ends at -42, K053260 -31, WonderSwan -32 and the OPNA/OPNB at -30
 
-| system   | vs furnace | why                                    |
-|----------|-----------:|----------------------------------------|
-| MultiPCM |    -17 dB  | chip volume in the VGM mix             |
-| K053260  |    -10 dB  | furnace scales its core differently    |
-| YMZ280B  |    -10 dB  | furnace's post amp of 4                |
-| SegaPCM, GA20, RF5C68, POKEY, VB | -4 .. -12 dB | VGM chip volumes |
+```
+java ... mdplayer.tool.VolumeBalanceCalibrator --only FUR --target-dbfs -21.8 --seconds 8 \
+    --reference-dir <furnace wavs> --files <the 40 chip runs, pathSep separated>
+```
 
-there is no FUR volume calibration yet (`DefaultVolumeBalance_FUR.xml` is the VGM one)
+* 35 of the 40 land within 0.5 dB of furnace's balance; OPZ (the OPM's class), the AYs, OPLL and POKEY are
+  up to 3 dB under, as two runs share one chip class or rests weigh differently
+* the NES family is not levelled: its run plays three chip classes (APU, DMC, FDS), so it has no
+  one-chip reference, and mdplayer's NES output sits on a DC offset of ~1900 with a ~±600 swing, which
+  is most of what the calibrator measures
 
 ## differences from furnace
 
@@ -68,4 +72,7 @@ there is no FUR volume calibration yet (`DefaultVolumeBalance_FUR.xml` is the VG
   of a channel number shifted again), so its own VGMs carry only slot selects; the port writes what the
   code means: the channel's slot, then address and data, skipping the OPL4-only registers 7..9
 * ES5506 reads the control register back from its emulator each tick; the port keeps the value written
+* AY8930 (VGM AY type 0x03) plays on mdsound's `Ay8930`, a port of the MAME core furnace carries with
+  its expanded mode; libvgm has no expanded mode, so it is checked against furnace's WAV only
+  (pitch 259/259, envelope 0.985). Its tables are moved to make silence 0, as furnace's output is
 * effects that live in furnace's `acquire()` (AY DAC, timer FX, ...) are not in a VGM, in furnace either

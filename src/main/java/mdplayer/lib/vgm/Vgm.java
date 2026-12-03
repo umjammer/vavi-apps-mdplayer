@@ -53,6 +53,10 @@ public class Vgm {
     public int ymF278BClockValue;
     public int ymZ280BClockValue;
     public int ay8910ClockValue;
+    /** the VGM header 0x78: 0x00 AY8910 .. 0x03 AY8930, 0x10 YM2149 .. */
+    public int ay8910Type;
+    /** the VGM header 0x79 */
+    public int ay8910Flags;
     public int ym2413ClockValue;
     public int huC6280ClockValue;
     public int qSoundClockValue;
@@ -1518,6 +1522,8 @@ logger.log(Level.TRACE, "Bad PCM Table Length!");
         c140ClockValue = 0; // defaultC140ClockValue;
         okiM6295ClockValue = 0; // defaultOKIM6295ClockValue;
         ay8910ClockValue = 0;
+        ay8910Type = 0;
+        ay8910Flags = 0;
         ym2413ClockValue = 0;
         huC6280ClockValue = 0;
         k054539ClockValue = 0;
@@ -1804,8 +1810,13 @@ logger.log(Level.TRACE, "Bad PCM Table Length!");
                     if (AY8910clock != 0) {
                         ay8910ClockValue = AY8910clock & 0x3fff_ffff;
                         ay8910DualChipFlag = (AY8910clock & 0x4000_0000) != 0;
-                        if (ay8910DualChipFlag) chips.add("AY8910x2");
-                        else chips.add("AY8910");
+                        if (headerLimit > 0x79) {
+                            ay8910Type = vgmBuf[0x78] & 0xff;
+                            ay8910Flags = vgmBuf[0x79] & 0xff;
+                        }
+                        String name = ay8910Type == 0x03 ? "AY8930" : "AY8910";
+                        if (ay8910DualChipFlag) chips.add(name + "x2");
+                        else chips.add(name);
                     }
                 }
 

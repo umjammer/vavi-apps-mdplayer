@@ -66,3 +66,4 @@ mdplayer.fmdsp.MdxPcmReader
 mdplayer.fmdsp.SpuReader
 mdplayer.fmdsp.Fmp7Reader
 mdplayer.fmdsp.MPcmReader
+mdplayer.fmdsp.VsuReader

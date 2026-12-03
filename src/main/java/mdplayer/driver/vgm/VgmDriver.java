@@ -43,7 +43,10 @@ public class VgmDriver extends BaseDriver {
             }
 
             @Override public void writeAy8910(int chipId, int addr, int data) {
-                plugin.chipRegister.chip(Ay8910Chip.class).write(chipId, addr, data, model);
+                if (vgm.ay8910Type == 0x03)
+                    plugin.chipRegister.chip(Ay8930Chip.class).write(chipId, addr, data, model);
+                else
+                    plugin.chipRegister.chip(Ay8910Chip.class).write(chipId, addr, data, model);
             }
 
             @Override public void writeDmg(int chipId, int addr, int data) {

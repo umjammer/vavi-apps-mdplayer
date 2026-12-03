@@ -443,7 +443,22 @@ public class VGMPlugin extends BasePlugin<VgmDriver> {
             }
         }
 
-        if (driverVirtual.vgm.ay8910ClockValue != 0) {
+        if (driverVirtual.vgm.ay8910ClockValue != 0 && driverVirtual.vgm.ay8910Type == 0x03) {
+            for (int i = 0; i < (driverVirtual.vgm.ay8910DualChipFlag ? 2 : 1); i++) {
+                MDSound.Chip chip = new MDSound.Chip();
+                chip.id = i;
+                chip.instrument = chipRegister.chip(Ay8930Chip.class).instrument(i);
+                chip.samplingRate = setting.getOutputDevice().getSampleRate();
+                chip.volume = setting.getBalance().getVolume(MAIN_TAG, Ay8930Chip.class);
+                chip.clock = driverVirtual.vgm.ay8910ClockValue & 0x3fff_ffff;
+                // VGM AY flags bit 4: YM2149 pin 26 low, the clock halved
+                chip.option = new Object[] {(driverVirtual.vgm.ay8910Flags & 0x10) != 0};
+
+                hiyorimiDeviceFlag |= 0x2;
+
+                put(Ay8930Chip.class, chip);
+            }
+        } else if (driverVirtual.vgm.ay8910ClockValue != 0) {
             for (int i = 0; i < (driverVirtual.vgm.ay8910DualChipFlag ? 2 : 1); i++) {
                 MDSound.Chip chip = new MDSound.Chip();
                 chip.id = i;

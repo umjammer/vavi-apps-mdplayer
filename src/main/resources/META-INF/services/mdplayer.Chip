@@ -3,6 +3,7 @@ mdplayer.chips.Sn76489Chip
 mdplayer.chips.Ym2608Chip
 mdplayer.chips.Ym2612Chip
 mdplayer.chips.Ay8910Chip
+mdplayer.chips.Ay8930Chip
 mdplayer.chips.C140Chip
 mdplayer.chips.C352Chip
 mdplayer.chips.DmgChip

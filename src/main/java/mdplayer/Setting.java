@@ -2152,6 +2152,7 @@ public class Setting implements Serializable, Cloneable {
             new VolEntry("OKIM6295Volume", mdplayer.chips.OkiM6295Chip.class, MAIN),
             new VolEntry("SEGAPCMVolume", mdplayer.chips.SegaPcmChip.class, MAIN),
             new VolEntry("AY8910Volume", mdplayer.chips.Ay8910Chip.class, MAIN),
+            new VolEntry("AY8930Volume", mdplayer.chips.Ay8930Chip.class, MAIN),
             new VolEntry("YM2413Volume", mdplayer.chips.Ym2413Chip.class, MAIN),
             new VolEntry("HuC6280Volume", mdplayer.chips.HuC6280Chip.class, MAIN),
             new VolEntry("YM2151Volume", mdplayer.chips.Ym2151Chip.class, MAIN),
