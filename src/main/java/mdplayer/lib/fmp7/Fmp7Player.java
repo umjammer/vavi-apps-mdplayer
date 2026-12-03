@@ -163,7 +163,17 @@ public class Fmp7Player {
 
     private Path work;
 
-    private JDosBox dosbox;
+    private volatile JDosBox dosbox;
+
+    /**
+     * Set by {@link #stop}, for good. The render thread reads and restarts while some other thread
+     * stops: a restart that lands after a stop boots a machine nobody will ever stop, and the
+     * next song in the JVM finds the one machine slot taken.
+     */
+    private volatile boolean closed;
+
+    /** what boot, restart and stop take turns at the machine under */
+    private final Object lifecycle = new Object();
 
     private PcmQueue queue;
 
@@ -284,32 +294,38 @@ public class Fmp7Player {
      * once a song has been heard this cannot happen to it.
      */
     private void restart() {
-        attempts++;
+        synchronized (lifecycle) {
+            if (closed) {
+                return;
+            }
+            attempts++;
 logger.log(Level.WARNING, "fmp7: the machine went without making a sound; going round again ("
-        + attempts + " of " + ATTEMPTS + ")");
-        if (dosbox != null) {
-            dosbox.stop();
-            dosbox = null;
-        }
-        if (queue != null) {
-            queue.close();
-        }
-        producedFrames = 0;
-        consumedFrames = 0;
-        snapshotAt = 0;
-        taken = 0;
-        leadMillis = -1;
-        droppedBytes = 0;
-        everPlayed = false;
-        playingNow = false;
-        over = false;
-        askedAt = 0;
-        lastPlayMillis = -1;
-        wentNowhereSince = 0;
-        try {
-            boot();
-        } catch (IOException e) {
+            + attempts + " of " + ATTEMPTS + ")");
+            if (dosbox != null) {
+                dosbox.stop();
+                dosbox = null;
+            }
+            if (queue != null) {
+                queue.close();
+            }
+            producedFrames = 0;
+            consumedFrames = 0;
+            snapshotAt = 0;
+            taken = 0;
+            leadMillis = -1;
+            droppedBytes = 0;
+            everPlayed = false;
+            playingNow = false;
+            over = false;
+            askedAt = 0;
+            lastPlayMillis = -1;
+            wentNowhereSince = 0;
+            try {
+                boot();
+            } catch (IOException | IllegalStateException e) {
 logger.log(Level.WARNING, "fmp7: and the next machine would not start either: " + e.getMessage());
+                gaveUp = true;
+            }
         }
     }
 
@@ -345,8 +361,13 @@ logger.log(Level.WARNING, "fmp7: and the next machine would not start either: " 
         copySongData();
         copyWaveBanks();
 
-        attempts = 1;
-        boot();
+        synchronized (lifecycle) {
+            if (closed) {
+                throw new IOException("fmp7: already stopped");
+            }
+            attempts = 1;
+            boot();
+        }
     }
 
     /** the machine itself, which a song may need more than one of - see {@link #restart} */
@@ -443,6 +464,7 @@ logger.log(Level.DEBUG, "fmp7: leaving " + name + " behind: " + e.getMessage());
         }
         for (Fmp7File.WaveBank bank : banks) {
             String name = bank.name() + ".pwi";
+            // FMP7 asks for the bank by its unicode name, so a kanji one goes over as it is
             if (Files.exists(work.resolve(name))) {
                 continue;
             }
@@ -452,14 +474,6 @@ logger.log(Level.WARNING, "fmp7: " + name + " is nowhere to be found, and the so
         + " without it; -D" + PWI_PATH_KEY + "=<dir> says where to look");
                 continue;
             }
-            if (!isAscii(bank.name())) {
-                // it will go over under its own name and FMP7 will ask for it by that name, and
-                // the dos filesystem under the emulated drive does not carry those. Renaming it
-                // would mean writing over the name inside the song, which carries a checksum
-                // per chunk that there is no published way to recompute.
-logger.log(Level.WARNING, "fmp7: " + name + " is not named in ascii, and the emulated drive"
-        + " cannot carry that name; the song will not play");
-            }
             try {
                 Files.copy(found, work.resolve(name));
 logger.log(Level.DEBUG, "fmp7: " + name + " came from " + found.getParent());
@@ -467,16 +481,6 @@ logger.log(Level.DEBUG, "fmp7: " + name + " came from " + found.getParent());
 logger.log(Level.WARNING, "fmp7: cannot take " + found + ": " + e.getMessage());
             }
         }
-    }
-
-    /** a name the dos filesystem under the emulated drive can carry */
-    private static boolean isAscii(String name) {
-        for (int i = 0; i < name.length(); i++) {
-            if (name.charAt(i) > 0x7e || name.charAt(i) < 0x20) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /** the song's own directory, then the search path, then the directories beside the song's */
@@ -635,7 +639,7 @@ logger.log(Level.DEBUG, "fmp7: the work runs %.0fms ahead of the sound".formatte
      *         did not keep up
      */
     public int read(byte[] b, int offset, int length, long timeoutMillis) {
-        if (queue == null) {
+        if (queue == null || closed) {
             return 0;
         }
         // a machine that is never going to make a sound, either because it has gone or because
@@ -772,7 +776,7 @@ logger.log(Level.DEBUG, "fmp7: primed with %.1fs".formatted(getCushionSeconds())
 
     /** is the song over - the machine gone and the queue dry, or never a sound out of it? */
     public boolean isFinished() {
-        if (dosbox == null || gaveUp) {
+        if (closed || dosbox == null || gaveUp) {
             return true;
         }
         if (!sounding && attempts < ATTEMPTS) {
@@ -784,29 +788,38 @@ logger.log(Level.DEBUG, "fmp7: primed with %.1fs".formatted(getCushionSeconds())
         return !dosbox.isRunning() && (queue == null || queue.available() == 0);
     }
 
+    /** has {@link #stop} been called? A stopped player never boots another machine. */
+    public boolean isClosed() {
+        return closed;
+    }
+
     /** Shuts the machine down and takes the song's scratch directory with it. */
     public void stop() {
+        // first, and outside the lock: a render thread about to restart sees it and does not
+        closed = true;
+        synchronized (lifecycle) {
 logger.log(Level.DEBUG, "fmp7: " + getStatistics());
-        if (queue != null) {
-            queue.close();
-        }
-        if (dosbox != null) {
-            dosbox.stop();
-            dosbox = null;
-        }
-        if (work != null) {
-            try (Stream<Path> walk = Files.walk(work)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                    try {
-                        Files.deleteIfExists(p);
-                    } catch (IOException e) {
-logger.log(Level.DEBUG, "leaving " + p + ": " + e.getMessage());
-                    }
-                });
-            } catch (IOException e) {
-logger.log(Level.DEBUG, "leaving " + work + ": " + e.getMessage());
+            if (queue != null) {
+                queue.close();
             }
-            work = null;
+            if (dosbox != null) {
+                dosbox.stop();
+                dosbox = null;
+            }
+            if (work != null) {
+                try (Stream<Path> walk = Files.walk(work)) {
+                    walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException e) {
+logger.log(Level.DEBUG, "leaving " + p + ": " + e.getMessage());
+                        }
+                    });
+                } catch (IOException e) {
+logger.log(Level.DEBUG, "leaving " + work + ": " + e.getMessage());
+                }
+                work = null;
+            }
         }
     }
 }

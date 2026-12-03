@@ -431,7 +431,7 @@ public class Mos6510 {
      * - Absolute Indirect
      */
     private void fetchLowAddr() {
-        cycleEffectiveAddress = cpuRead(registerProgramCounter);
+        cycleEffectiveAddress = (short) (cpuRead(registerProgramCounter) & 0xff);
         registerProgramCounter++;
 
 //#if DEBUG
@@ -529,7 +529,7 @@ public class Mos6510 {
      * - Indirect indexed (post y)
      */
     private void fetchlowpointer() {
-        cyclePointer = cpuRead(registerProgramCounter);
+        cyclePointer = (short) (cpuRead(registerProgramCounter) & 0xff);
         registerProgramCounter++;
 
 //#if DEBUG
@@ -571,7 +571,7 @@ public class Mos6510 {
      * - Indirect indexed (post y)
      */
     private void fetchLowEffAddr() {
-        cycleEffectiveAddress = cpuRead(cyclePointer);
+        cycleEffectiveAddress = (short) (cpuRead(cyclePointer) & 0xff);
     }
 
     /**

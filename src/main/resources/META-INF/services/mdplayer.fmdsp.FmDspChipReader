@@ -1,4 +1,5 @@
 mdplayer.fmdsp.Ym2608Reader
+mdplayer.fmdsp.FmDriverWorkReader
 mdplayer.fmdsp.Ym2612Reader
 mdplayer.fmdsp.Ym2610Reader
 mdplayer.fmdsp.Ym2203Reader
@@ -52,10 +53,11 @@ mdplayer.fmdsp.Es5505Reader
 mdplayer.fmdsp.PwmReader
 mdplayer.fmdsp.YmReader
 mdplayer.fmdsp.HvlReader
+mdplayer.fmdsp.OrganyaReader
 mdplayer.fmdsp.AhxReader
 mdplayer.fmdsp.SidReader
 mdplayer.fmdsp.MidiReader
-# the score of mmftoolc.exe, for SmafDriver; inert while SmafPlugin builds SmafDriver2
+# the score of mmftoolc.exe, for SmafDriver (-Dmdplayer.smaf.driver=1); inert under SmafDriver2
 mdplayer.fmdsp.SmafReader
 mdplayer.fmdsp.Smaf2Reader
 mdplayer.fmdsp.MldReader

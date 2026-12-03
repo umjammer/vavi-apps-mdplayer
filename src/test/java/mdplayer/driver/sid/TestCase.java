@@ -9,6 +9,7 @@ package mdplayer.driver.sid;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 
+import mdplayer.lib.sid.Sid2;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidTune;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidTuneInfo;
 import vavi.util.Debug;
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 
 /**
@@ -73,5 +76,27 @@ Debug.println(sid);
         System.out.println("Songs: " + info.songs());
         System.out.println("Clock Speed: " + info.clockSpeed());
         System.out.println("Song Speed: " + info.songSpeed());
+    }
+
+    @Test
+    void testSid2() throws Exception {
+        byte[] buf = Files.readAllBytes(Paths.get(sid));
+        Sid2 sid2 = new Sid2();
+        sid2.init(buf, 44100);
+        try {
+            int peak = 0;
+            for (int frame = 0; frame < 30; frame++) {
+                sid2.pull(4096);
+                assertTrue(sid2.deque.size() >= 4096);
+                for (int i = 0; i < 4096; i++) {
+                    int s = Math.abs(sid2.deque.take());
+                    if (s > peak) peak = s;
+                }
+            }
+            Debug.println("Sid2 peak: " + peak);
+            assertTrue(peak > 0);
+        } finally {
+            sid2.close();
+        }
     }
 }

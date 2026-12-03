@@ -17,8 +17,8 @@ import javax.imageio.ImageIO;
 import mdplayer.driver.BaseDriver;
 import mdplayer.driver.BasePlugin;
 import mdplayer.driver.FileFormat;
+import mdplayer.driver.smaf.BaseSmafDriver;
 import mdplayer.driver.smaf.SmafDriver;
-import mdplayer.driver.smaf.SmafPlugin;
 import mdplayer.lib.smaf.MmfToolPlayer;
 import mdplayer.lib.smaf.SmafScore;
 import mdplayer.lib.smaf.SmafTelemetry;
@@ -55,8 +55,8 @@ class SmafFmDspProbe {
         int seconds = Integer.getInteger("probe.seconds", 20);
         String out = System.getProperty("probe.out", "tmp/smaf-frame.png");
 
-        // SmafPlugin builds SmafDriver2 now; this probe is the emulated player's, see the readme
-        assumeTrue(SmafPlugin.DRIVER == SmafDriver.class, "SmafPlugin builds " + SmafPlugin.DRIVER.getSimpleName());
+        // this probe is the emulated player's, which SmafPlugin builds only on request, see the readme
+        assumeTrue(BaseSmafDriver.driverClass() == SmafDriver.class, "SmafPlugin builds " + BaseSmafDriver.driverClass().getSimpleName() + ", set -D" + BaseSmafDriver.DRIVER_KEY + "=1");
 
         Setting setting = Setting.getInstance();
         setting.getOutputDevice().setDeviceType(Common.DEV_Null);

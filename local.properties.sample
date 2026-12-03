@@ -14,6 +14,8 @@ track=1
 # driver support settings
 mdplayer.fmp.dir=tmp/drivers/FMP/FMPDDISK
 mdplayer.fmp.pvi=tmp/PVI
+# 1: FMP.COM on nise98, 2: the 98fmplayer port (needs no FMP.COM)
+mdplayer.fmp.driver=1
 mdplayer.zms.dir=tmp/driver/zms
 mdplayer.mgs.dir=tmp/driver/mgsdrv
 mdplayer.ndp.dir=tmp/driver/ndp

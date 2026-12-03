@@ -53,7 +53,7 @@ public class Fmp7Driver extends BaseDriver {
      */
     private static final long READ_TIMEOUT_MILLIS = 500;
 
-    private Fmp7Player player;
+    private volatile Fmp7Player player;
 
     /** what FMP7 has produced and this driver has not yet used up */
     private final byte[] source = new byte[8192];
@@ -191,10 +191,13 @@ logger.log(Level.DEBUG, "not an fmp7 song: " + e.getMessage());
 
     /** shuts the emulated machine down, which is also what frees the one machine slot in the JVM */
     public void stopPlayer() {
-        if (player != null) {
+        Fmp7Player p = player;
+        if (p != null && !p.isClosed()) {
 logger.log(Level.DEBUG, "fmp7: stopping, " + underruns + " underruns");
-            player.stop();
-            player = null;
+            p.stop();
+            // the reference is kept: the previous song's render loop may still be in render() on
+            // its own thread, and a stopped player answers it with "finished" where null would
+            // be a NullPointerException half way through a buffer
         }
     }
 
@@ -331,6 +334,21 @@ logger.log(Level.DEBUG, "fmp7: the song ended after %.1fs".formatted(getSongMill
         }
         hasWork = true;
         curLoop = work.loop();
+    }
+
+    /**
+     * How much of FMP7's sound has been rendered out of here [frames at FMP7's own rate]: what
+     * has been taken from the player less what is still waiting in the buffer it was taken into.
+     * That buffer is filled a good deal at a time, so the player's own count moves in steps where
+     * this one moves with every frame. 0 before there is a player.
+     */
+    public long getRenderedFrames() {
+        Fmp7Player p = player;
+        if (p == null) {
+            return 0;
+        }
+        int pending = frameSize > 0 ? (sourceLen - sourcePos) / frameSize : 0;
+        return p.getConsumedFrames() - pending;
     }
 
     /**

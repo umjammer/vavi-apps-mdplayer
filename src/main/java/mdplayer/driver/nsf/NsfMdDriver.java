@@ -12,8 +12,6 @@ import mdplayer.driver.BasePlugin;
 import mdsound.np.NpNesApu;
 import mdsound.np.NpNesDmc;
 import musicDriverInterface.MetaData;
-import musicDriverInterface.MetaData.Tag;
-import vavi.util.ByteUtil;
 
 import static java.lang.System.getLogger;
 
@@ -23,7 +21,7 @@ import static java.lang.System.getLogger;
  *
  * @author kumatan
  */
-public class NsfMdDriver extends BaseDriver implements NsfDriver {
+public class NsfMdDriver extends NsfDriver {
 
     private static final Logger logger = getLogger(NsfMdDriver.class.getName());
 
@@ -46,10 +44,6 @@ public class NsfMdDriver extends BaseDriver implements NsfDriver {
         nsf.updateAtDetectSilent = this::updateAtDetectSilent;
     }
 
-    public NsfMdDriver() {
-        this(null); // gross
-    }
-
     @Override
     public int getSongs() {
         return nsf.songs;
@@ -57,30 +51,10 @@ public class NsfMdDriver extends BaseDriver implements NsfDriver {
 
     @Override
     public MetaData retrieveMetaData(byte[] buf, Object... args) {
-        if (ByteUtil.readLeInt(buf, 0) != Nsf.FCC_NSF) {
-            // NSFe is not supported for now
-            logger.log(Level.WARNING, "NSFe not supported.");
-            return null;
+        MetaData md = readHeader(buf);
+        if (md != null) {
+            nsf.initInfo(buf, Common.charset);
         }
-
-        if (buf.length < 0x80) { // no header?
-            logger.log(Level.WARNING, "no header?");
-            return null;
-        }
-
-        nsf.initInfo(buf, Common.charset);
-
-        MetaData md = new MetaData();
-        md.set(Tag.GameTitle, nsf.title);
-        md.set(Tag.GameTitleJ, nsf.title);
-        md.set(Tag.Composer, nsf.artist);
-        md.set(Tag.ComposerJ, nsf.artist);
-        md.set(Tag.Title, nsf.title);
-        md.set(Tag.TitleJ, nsf.title);
-        md.set(Tag.GameSystem, nsf.copyright);
-        md.set(Tag.GameSystemJ, nsf.copyright);
-        md.set(Tag.NumberOfSongs, String.valueOf(nsf.songs));
-
         return md;
     }
 

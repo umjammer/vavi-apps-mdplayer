@@ -31,7 +31,7 @@ import static mdsound.MDSound.Chip.MAIN_TAG;
  * @author <a href="mailto:umjammer@gmail.com">Naohide Sano</a> (nsano)
  * @version 0.00 2025-02-20 nsano initial version <br>
  */
-public class FMPPlugin extends BasePlugin<FmpDriver> implements Compilable {
+public class FMPPlugin extends BasePlugin<BaseFmpDriver> implements Compilable {
 
     private static final Logger logger = getLogger(FMPPlugin.class.getName());
 
@@ -62,8 +62,11 @@ public class FMPPlugin extends BasePlugin<FmpDriver> implements Compilable {
             this.dataBuf = ft.readTemp(this.playingFileName);
         }
 
-        driverVirtual = new FmpDriver(this);
-        driverVirtual.setFileTemp(ft);
+        // the MML is compiled by FMC.EXE on nise98 above whichever driver plays it
+        driverVirtual = BaseFmpDriver.newInstance(this);
+        if (driverVirtual instanceof FmpDriver fmp) {
+            fmp.setFileTemp(ft);
+        }
 
         driverReal = null;
 //        if (setting.getOutputDevice().getDeviceType() != Common.DEV_Null && !setting.getYM2608Type()[0].getUseEmu()[0]) {
@@ -88,7 +91,7 @@ public class FMPPlugin extends BasePlugin<FmpDriver> implements Compilable {
             chip.setVolumes.put("RHYTHM", ym2608::setVolume);
             chip.setVolumes.put("ADPCM", ym2608::setVolume);
         }
-        chip.clock = FmpDriver.getBaseClock();
+        chip.clock = BaseFmpDriver.getBaseClock();
         Function<String, InputStream> fn = chipRegister.chip(Ym2608Chip.class)::getOPNARyhthmStream;
         chip.option = new Object[] {fn};
         put(Ym2608Chip.class, chip);
@@ -98,7 +101,7 @@ public class FMPPlugin extends BasePlugin<FmpDriver> implements Compilable {
         chip.instrument = chipRegister.chip(Ppz8Chip.class).instrument(0);
         chip.samplingRate = setting.getOutputDevice().getSampleRate();
         chip.volume = setting.getBalance().getVolume(MAIN_TAG, Ppz8Chip.class);
-        chip.clock = FmpDriver.getBaseClock();
+        chip.clock = BaseFmpDriver.getBaseClock();
         chip.option = null;
         put(Ppz8Chip.class, chip);
 

@@ -108,6 +108,14 @@ class TestCase {
     String ndpDir;
     @Property(name = "mdplayer.musica.dir")
     String musicaDir;
+    @Property(name = "mdplayer.fmp.driver")
+    int fmpDriver = 1;
+    @Property(name = "mdplayer.sid.driver")
+    int sidDriver;
+    @Property(name = "mdplayer.nsf.driver")
+    int nsfDriver;
+    @Property(name = "mdplayer.smaf.driver")
+    int smafDriver;
     @Property(name = "muap.dir.dta")
     String muapDirDta;
     @Property(name = "muap.dir.pcm")
@@ -167,6 +175,7 @@ class TestCase {
             // fmp
             System.setProperty("mdplayer.fmp.dir", fmpDir);
             System.setProperty("mdplayer.fmp.pvi", fmpPvi);
+            System.setProperty("mdplayer.fmp.driver", String.valueOf(fmpDriver));
             // zms
             System.setProperty("mdplayer.zms.dir", zmsDir);
             // mgsdrv
@@ -175,6 +184,12 @@ class TestCase {
             System.setProperty("mdplayer.ndp.dir", ndpDir);
             // musica
             System.setProperty("mdplayer.musica.dir", musicaDir);
+            // sid
+            System.setProperty("mdplayer.sid.driver", String.valueOf(sidDriver));
+            // nsf
+            System.setProperty("mdplayer.nsf.driver", String.valueOf(nsfDriver));
+            // smaf
+            System.setProperty("mdplayer.smaf.driver", String.valueOf(smafDriver));
             // muap
             System.setProperty("muap.dir.dta", muapDirDta);
             System.setProperty("muap.dir.pcm", muapDirPcm);
@@ -209,10 +224,14 @@ Debug.println("settings\n" +
         "mdplayer.pmd.pmd: " + System.getProperty("mdplayer.pmd.pmd") + "\n" +
         "mdplayer.fmp.dir: " + System.getProperty("mdplayer.fmp.dir") + "\n" +
         "mdplayer.fmp.pvi: " + System.getProperty("mdplayer.fmp.pvi") + "\n" +
+        "mdplayer.fmp.driver: " + System.getProperty("mdplayer.fmp.driver") + "\n" +
         "mdplayer.zms.dir: " + System.getProperty("mdplayer.zms.dir") + "\n" +
         "mdplayer.mgs.dir: " + System.getProperty("mdplayer.mgs.dir") + "\n" +
         "mdplayer.ndp.dir: " + System.getProperty("mdplayer.ndp.dir") + "\n" +
         "mdplayer.musica.dir: " + System.getProperty("mdplayer.musica.dir") + "\n" +
+        "mdplayer.sid.driver: " + System.getProperty("mdplayer.sid.driver") + "\n" +
+        "mdplayer.nsf.driver: " + System.getProperty("mdplayer.nsf.driver") + "\n" +
+        "mdplayer.smaf.driver: " + System.getProperty("mdplayer.smaf.driver") + "\n" +
         "vavi.sound.ma7.path: " + System.getProperty("vavi.sound.ma7.path") + "\n" +
         "muap.dir.dta: " + System.getProperty("muap.dir.dta") + "\n" +
         "muap.dir.pcm: " + System.getProperty("muap.dir.pcm") + "\n" +

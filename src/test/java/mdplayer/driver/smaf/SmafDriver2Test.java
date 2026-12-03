@@ -76,14 +76,14 @@ class SmafDriver2Test {
         assumeTrue(Files.exists(mmf), mmf + " is missing, set -Dmdplayer.smaf.test.mmf");
 
         byte[] b = Files.readAllBytes(mmf);
-        MetaData md = new SmafDriver2().retrieveMetaData(b);
+        MetaData md = new SmafDriver2(null).retrieveMetaData(b);
         assertNotNull(md);
         assertEquals(SmafFile.decode(b).getTitle(), md.getFirst(Tag.Title));
         // whatever the file was made for, the MA-7 is what sounds it here
         assertEquals("MA-7", md.getFirst(Tag.Chip));
     }
 
-    /** the plugin builds the new driver; {@link SmafDriver} is only a comment away */
+    /** the plugin builds the new driver unless {@link SmafDriver} is asked for */
     @Test
     void theFormatBuildsTheMa7Driver() throws Exception {
         assumeTrue(Ma7Rom.isAvailable(), "no " + Ma7Rom.path() + ", set -D" + Ma7Rom.PATH_KEY);
@@ -191,6 +191,9 @@ System.err.println(mmf.getFileName() + ": lit " + lit);
     void everyGenerationPlays() throws Exception {
         assumeTrue(Ma7Rom.isAvailable(), "no " + Ma7Rom.path() + ", set -D" + Ma7Rom.PATH_KEY);
         assumeTrue(Files.isDirectory(corpus), corpus + " is missing, set -Dmdplayer.smaf.test.corpus");
+        // open's own assumption would be swallowed by the sweep's catch below
+        assumeTrue(BaseSmafDriver.driverClass() == SmafDriver2.class,
+                "SmafPlugin builds " + BaseSmafDriver.driverClass().getSimpleName() + ", unset -D" + BaseSmafDriver.DRIVER_KEY);
 
         Map<SmafFile.Format, int[]> played = new EnumMap<>(SmafFile.Format.class);
         List<Path> songs;
@@ -245,6 +248,9 @@ System.err.println(corpus + ": sounded / played " + played.entrySet().stream()
 
     /** the song through the format and the plugin, rendered by hand rather than to a device */
     private static BasePlugin<? extends BaseDriver> open(Path song) throws Exception {
+        assumeTrue(BaseSmafDriver.driverClass() == SmafDriver2.class,
+                "SmafPlugin builds " + BaseSmafDriver.driverClass().getSimpleName() + ", unset -D" + BaseSmafDriver.DRIVER_KEY);
+
         Setting.getInstance().getOutputDevice().setDeviceType(Common.DEV_Null);
 
         FileFormat format = FileFormat.getFileFormat(song.toString());

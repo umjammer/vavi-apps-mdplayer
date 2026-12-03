@@ -91,6 +91,25 @@ public class FmDspChannel {
     public int num;
 
     /**
+     * The note the driver was asked to play, semitones above C0, for a reader that knows it - the
+     * key fmdsp draws as the MML's own. -1, the default, takes the {@link #note} the row was
+     * keyed on at.
+     */
+    public int mmlNote = -1;
+
+    /** the driver's own 8 character "M:" flags; null, the default, works them out of the chip */
+    public String status;
+
+    /**
+     * The note length bar in the driver's own ticks, for a reader whose driver counts its notes:
+     * the note's length, what is left of it and how long the key is held. -1, the default, times
+     * them between key ons and key offs instead.
+     */
+    public int ticks = -1;
+    public int ticksLeft;
+    public int gate;
+
+    /**
      * Sets {@link #note} and {@link #detune} together from the frequency the channel is playing,
      * 0 being silent. Prefer it over setting {@link #note} on its own: the detune is the same
      * measurement carried to a finer resolution, and computing the frequency twice to get at both
@@ -128,5 +147,10 @@ public class FmDspChannel {
         toneNum = 0;
         name = null;
         num = 0;
+        mmlNote = -1;
+        status = null;
+        ticks = -1;
+        ticksLeft = 0;
+        gate = 0;
     }
 }

@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 
 import mdplayer.ChipRegister;
 import mdplayer.driver.BaseDriver;
-import mdplayer.driver.sid.SidMdDriver;
+import mdplayer.driver.sid.SidDriver;
 import vavi.sound.visualizer.fmdsp.LevelDataSource.Pan;
 import vavi.sound.visualizer.fmdsp.TrackInfo;
 
@@ -86,12 +86,12 @@ public class SidReader implements FmDspChipReader {
 
     @Override
     public boolean ready() {
-        return driver != null && driver.get() instanceof SidMdDriver;
+        return driver != null && driver.get() instanceof SidDriver sid && sid.getRegisterFromSid() != null;
     }
 
     @Override
     public void poll() {
-        regs = driver.get() instanceof SidMdDriver sid ? sid.getRegisterFromSid() : null;
+        regs = driver.get() instanceof SidDriver sid ? sid.getRegisterFromSid() : null;
     }
 
     private int reg(int i) {

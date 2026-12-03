@@ -30,7 +30,7 @@ import static mdsound.MDSound.Chip.MAIN_TAG;
  * @author <a href="mailto:umjammer@gmail.com">Naohide Sano</a> (nsano)
  * @version 0.00 2022-07-08 nsano initial version <br>
  */
-public class NSFPlugin extends BasePlugin<NsfMdDriver> implements HasSongNo {
+public class NSFPlugin extends BasePlugin<NsfDriver> implements HasSongNo {
 
     private static final Logger logger = getLogger(NSFPlugin.class.getName());
 
@@ -42,7 +42,7 @@ logger.log(Level.INFO, "songNo: " + songNo);
 
     @Override
     public void prepare() {
-        driverVirtual = new NsfMdDriver(this); // use np driver
+        driverVirtual = NsfDriver.newInstance(this);
 
         driverReal = null;
 //        if (setting.getoutputDevice().deviceType != Common.DEV_Null) {
