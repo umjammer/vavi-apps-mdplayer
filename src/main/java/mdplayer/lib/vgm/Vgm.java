@@ -63,6 +63,7 @@ public class Vgm {
     public int msm5205ClockValue;
     public int msm5232ClockValue;
     public int k005289ClockValue;
+    public int vsuClockValue;
     public int x1_010ClockValue;
     public int c352ClockValue;
     public int c352ClockDivider;
@@ -125,6 +126,7 @@ public class Vgm {
     public boolean msm5205DualChipFlag;
     public boolean msm5232DualChipFlag;
     public boolean k005289DualChipFlag;
+    public boolean vsuDualChipFlag;
     public boolean x1_010DualChipFlag;
     public boolean c352DualChipFlag;
     public boolean ga20DualChipFlag;
@@ -351,7 +353,7 @@ public class Vgm {
         vgmCmdTbl[0xc4] = this::vcQSound;
         vgmCmdTbl[0xc5] = this::vcDummy3Ope;
         vgmCmdTbl[0xc6] = this::vcWSwanMem;
-        vgmCmdTbl[0xc7] = this::vcDummy3Ope;
+        vgmCmdTbl[0xc7] = this::vcVsu;
 
         vgmCmdTbl[0xc8] = this::vcX1_010;
         vgmCmdTbl[0xc9] = this::vcDummy3Ope;
@@ -1109,6 +1111,13 @@ public class Vgm {
         vgmAdr += 3;
     }
 
+    private void vcVsu() { // 0xC7 mm ll dd: bit 7 of mm chip, register mmll (the byte address >> 2)
+        int id = (vgmBuf[vgmAdr + 1] & 0x80) != 0 ? 1 : 0;
+        int adr = ((vgmBuf[vgmAdr + 1] & 0x7f) << 8) | (vgmBuf[vgmAdr + 2] & 0xff);
+        ivgm.writeVsu(id, adr, vgmBuf[vgmAdr + 3] & 0xff);
+        vgmAdr += 4;
+    }
+
     private void vcK005289() { // 0x42 ad dd: bit 7 chip, bit 6-4 register, 12 bits of data
         int id = (vgmBuf[vgmAdr + 1] & 0x80) != 0 ? 1 : 0;
         int adr = (vgmBuf[vgmAdr + 1] >> 4) & 0x07;
@@ -1523,6 +1532,8 @@ logger.log(Level.TRACE, "Bad PCM Table Length!");
         msm5205ClockValue = 0;
         msm5232ClockValue = 0;
         k005289ClockValue = 0;
+        vsuClockValue = 0;
+        vsuDualChipFlag = false;
         msm5205Flags = 0x06;
         volumeModifier = 0;
 
@@ -1957,6 +1968,16 @@ logger.log(Level.TRACE, "Bad PCM Table Length!");
                     }
                 }
 
+                // Virtual Boy
+                if (headerLimit > 0xc4) {
+                    int vsuClock = ByteUtil.readLeInt(vgmBuf, 0xc4);
+                    if (vsuClock != 0) {
+                        vsuClockValue = vsuClock & 0x3fff_ffff;
+                        vsuDualChipFlag = (vsuClock & 0x4000_0000) != 0;
+                        chips.add(vsuDualChipFlag ? "VSUx2" : "VSU");
+                    }
+                }
+
                 if (headerLimit > 0xc8) {
 
                     int saa1099Clock = ByteUtil.readLeInt(vgmBuf, 0xc8);
@@ -2201,6 +2222,8 @@ logger.log(Level.INFO, "usedChips: " + ivgm.getUsedChips());
         void writeK005289(int chipId, int addr, int data);
         /** the waveform prom, 0x100 bytes per channel */
         void writePromK005289(int chipId, int stAdr, int dataSize, byte[] vgmBuf, int vgmAdr);
+        /** @param addr the byte address &gt;&gt; 2 */
+        void writeVsu(int chipId, int addr, int data);
         void writeC352(int chipId, int addr, int data);
         int readHuC6280(int chipId, int addr);
         boolean isVirtual();

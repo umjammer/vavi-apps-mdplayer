@@ -619,6 +619,21 @@ public class VGMPlugin extends BasePlugin<VgmDriver> {
             }
         }
 
+        if (driverVirtual.vgm.vsuClockValue != 0) {
+            for (int i = 0; i < (driverVirtual.vgm.vsuDualChipFlag ? 2 : 1); i++) {
+                MDSound.Chip chip = new MDSound.Chip();
+                chip.id = i;
+                chip.instrument = chipRegister.chip(VsuChip.class).instrument(i);
+                chip.samplingRate = setting.getOutputDevice().getSampleRate();
+                chip.volume = setting.getBalance().getVolume(MAIN_TAG, VsuChip.class);
+                chip.clock = driverVirtual.vgm.vsuClockValue;
+                chip.option = null;
+                hiyorimiDeviceFlag |= 0x2;
+
+                put(VsuChip.class, chip);
+            }
+        }
+
         if (driverVirtual.vgm.pokeyClockValue != 0) {
             for (int i = 0; i < (driverVirtual.vgm.pokeyDualChipFlag ? 2 : 1); i++) {
                 MDSound.Chip chip = new MDSound.Chip();

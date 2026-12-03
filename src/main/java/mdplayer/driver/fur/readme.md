@@ -21,12 +21,11 @@ played (39), each checked against a furnace render, see below
 |----------|---------------------------------------------------------------------------------|
 | FM       | YM2151, OPZ (YM2414), YM2203, YM2608, YM2610, YM2610B, YM2612, YM2413, VRC7, OPL, OPL2, OPL3, Y8950, OPL4 |
 | PSG      | SN76489, T6W28, AY-3-8910, SAA1099, POKEY                                       |
-| wave     | Game Boy, PC Engine, NES, FDS, SCC, SCC+, WonderSwan                            |
+| wave     | Game Boy, PC Engine, NES, FDS, SCC, SCC+, WonderSwan, Virtual Boy               |
 | PCM      | SegaPCM, RF5C68, MSM6258, MSM6295, GA20, K053260, X1-010, C140, C219, YMZ280B, MultiPCM, QSound |
 
 ported, not played
 
-* Virtual Boy: the VGM is right (libvgm plays it), mdsound has no VSU core and `lib/vgm/Vgm` skips `0xc7`
 * AY8930: the expanded mode is in neither mdsound nor libvgm, the chip run is near silent
 * ES5506: furnace disables its VGM ("removed from VGM due to faulty implementation"), libvgm's `es5506.c`
   is an empty stub and mdsound has only the ES5505; the port is unvalidated

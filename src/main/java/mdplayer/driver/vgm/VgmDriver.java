@@ -306,6 +306,10 @@ public class VgmDriver extends BaseDriver {
                 plugin.chipRegister.chip(K005289Chip.class).writeProm(chipId, stAdr, dataSize, vgmBuf, vgmAdr, model);
             }
 
+            @Override public void writeVsu(int chipId, int addr, int data) {
+                plugin.chipRegister.chip(VsuChip.class).write(chipId, addr, data, model);
+            }
+
             @Override public void writeC352(int chipId, int addr, int data) {
                 plugin.chipRegister.chip(C352Chip.class).write(chipId, addr, data, model);
             }
