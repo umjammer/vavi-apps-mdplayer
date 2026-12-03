@@ -41,9 +41,14 @@ public class VGMPlugin extends BasePlugin<VgmDriver> {
 
     private static final Logger logger = getLogger(VGMPlugin.class.getName());
 
+    /** the driver that plays the VGM, for a plugin that compiles its format into one */
+    protected VgmDriver newDriver() {
+        return new VgmDriver(this);
+    }
+
     @Override
     public void prepare() {
-        driverVirtual = new VgmDriver(this);
+        driverVirtual = newDriver();
 
         driverReal = null;
 //        if (setting.getOutputDevice().getDeviceType() != Common.DEV_Null) {

@@ -37,6 +37,7 @@ mdplayer.driver.gbs.GbsFileFormat
 mdplayer.driver.ahx.AhxFormat
 mdplayer.driver.hvl.HvlFormat
 mdplayer.driver.organya.OrganyaFormat
+mdplayer.driver.fur.FurFormat
 mdplayer.driver.ym.YmFormat
 mdplayer.driver.psf.PsfFileFormat
 mdplayer.driver.psf2.Psf2FileFormat

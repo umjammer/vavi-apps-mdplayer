@@ -22,6 +22,8 @@ import java.util.stream.Collectors;
 import mdplayer.chips.BaseChip;
 import mdplayer.driver.BaseDriver;
 import mdsound.MDSound;
+import mdplayer.fmdsp.ChipReader;
+import mdplayer.fmdsp.DriverChannelsSource;
 import mdplayer.fmdsp.FmDspChannel;
 import mdplayer.fmdsp.FmDspChipReader;
 import mdplayer.fmdsp.FmDspChipReader.Group;
@@ -364,7 +366,7 @@ public class ChipFmDspSource implements FmDspDataSource, FftDataSource, LevelDat
      */
     private void prime() {
         for (FmDspChipReader reader : readers) {
-            if (!reader.ready()) continue;
+            if (!ready(reader)) continue;
             reader.poll();
             for (Group g : reader.groups()) {
                 for (int ch = 0; ch < reader.channels(g); ch++) {
@@ -455,12 +457,21 @@ public class ChipFmDspSource implements FmDspDataSource, FftDataSource, LevelDat
         }
     }
 
+    /**
+     * Whether a reader has something to show for this song: it says it is ready, and it is not a
+     * chip reader under a driver that shows its own channels, see {@link DriverChannelsSource}.
+     */
+    private boolean ready(FmDspChipReader reader) {
+        if (reader instanceof ChipReader && driver.get() instanceof DriverChannelsSource) return false;
+        return reader.ready();
+    }
+
     // ----- snapshot -----
 
     /** polls the chip caches once; package-private so a test can clock it directly */
     void snapshot() {
         for (FmDspChipReader reader : readers) {
-            if (reader.ready()) reader.poll();
+            if (ready(reader)) reader.poll();
         }
 
         // readers claim a group's rows when they first turn active; the assignment then sticks
@@ -468,7 +479,7 @@ public class ChipFmDspSource implements FmDspDataSource, FftDataSource, LevelDat
         for (Group g : Group.values()) {
             List<FmDspChipReader> claimed = claims.get(g);
             for (FmDspChipReader reader : readers) {
-                if (!claimed.contains(reader) && reader.ready()
+                if (!claimed.contains(reader) && ready(reader)
                         && reader.groups().contains(g) && reader.active(g)) {
                     claimed.add(reader);
                 }
@@ -1080,7 +1091,7 @@ public class ChipFmDspSource implements FmDspDataSource, FftDataSource, LevelDat
     public void readFft(int[] out) {
         fft.readFft(out);
         for (FmDspChipReader reader : readers) {
-            FftDataSource notes = reader.ready() ? reader.spectrum() : null;
+            FftDataSource notes = ready(reader) ? reader.spectrum() : null;
             if (notes == null) continue;
             notes.readFft(bars);
             for (int i = 0; i < FftDataSource.LENGTH; i++) out[i] = Math.max(out[i], bars[i]);
