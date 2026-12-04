@@ -115,6 +115,7 @@ public final class Platforms {
         platforms.put(DivSystem.VERA, PlatformVERA::new);
         platforms.put(DivSystem.SOUND_UNIT, PlatformSoundUnit::new);
         platforms.put(DivSystem.PCM_DAC, PlatformPCMDAC::new);
+        platforms.put(DivSystem.KLATTSCH, PlatformKlattsch::new);
         platforms.put(DivSystem.NDS, PlatformNDS::new);
         platforms.put(DivSystem.GBA_MINMOD, PlatformGBAMinMod::new);
         platforms.put(DivSystem.GBA_DMA, PlatformGBADMA::new);

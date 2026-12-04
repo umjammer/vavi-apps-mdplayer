@@ -70,6 +70,14 @@ public class DivEngine {
     public long totalTicksR;
     DivGroovePattern speeds = new DivGroovePattern();
     int virtualTempoN = 150, virtualTempoD = 150, tempoAccum;
+
+    public int getVirtualTempoN() {
+        return virtualTempoN;
+    }
+
+    public int getVirtualTempoD() {
+        return virtualTempoD;
+    }
     final byte[] walked = new byte[8192];
     boolean endOfSong, shallStop, shallStopSched, playing, firstTick, skipping, repeatPattern;
     int extValue;
