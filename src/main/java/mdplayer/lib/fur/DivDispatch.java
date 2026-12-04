@@ -200,6 +200,11 @@ public abstract class DivDispatch {
      * whether this system plays by its own chip ({@link #acquire}) even where the VGM has a form for it: the
      * VGM players' emulation of the chip differs from furnace's
      */
+    /** whether the first sample is a DC offset, not a step into blip_buf (with the high pass) */
+    public boolean getDCOffRequired() {
+        return false;
+    }
+
     public boolean preferDirect() {
         return false;
     }

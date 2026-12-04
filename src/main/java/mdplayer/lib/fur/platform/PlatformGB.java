@@ -784,4 +784,9 @@ public class PlatformGB extends DivDispatch {
         reset();
         return 4;
     }
+
+    @Override
+    public boolean getDCOffRequired() {
+        return model == MODEL_AGB_NATIVE;
+    }
 }

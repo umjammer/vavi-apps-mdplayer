@@ -613,4 +613,9 @@ public class PlatformSID2 extends DivDispatch {
         reset();
         return 3;
     }
+
+    @Override
+    public boolean getDCOffRequired() {
+        return true;
+    }
 }

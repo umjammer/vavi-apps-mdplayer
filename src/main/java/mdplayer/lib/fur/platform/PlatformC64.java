@@ -625,4 +625,9 @@ public class PlatformC64 extends DivDispatch {
         reset();
         return 4;
     }
+
+    @Override
+    public boolean getDCOffRequired() {
+        return true;
+    }
 }

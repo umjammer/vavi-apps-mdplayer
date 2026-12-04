@@ -766,4 +766,9 @@ public class PlatformAY8910 extends DivDispatch {
         reset();
         return 3;
     }
+
+    @Override
+    public boolean getDCOffRequired() {
+        return true;
+    }
 }

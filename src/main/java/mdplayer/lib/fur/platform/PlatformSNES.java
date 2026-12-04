@@ -23,6 +23,7 @@ import mdplayer.lib.fur.DivPitchTableManager;
 import mdplayer.lib.fur.DivSample;
 import mdplayer.lib.fur.DivWaveSynth;
 import mdplayer.lib.fur.SharedChannel;
+import mdplayer.lib.snes.SpcDsp;
 
 import static mdplayer.lib.fur.DivEngine.NOTE_NULL;
 
@@ -116,6 +117,53 @@ public class PlatformSNES extends DivDispatch {
 
     private void rWriteDelay(int a, int v, int d) {
         rWrite((d << 8) | a, v & 0xff);
+    }
+
+    /** furnace's S-DSP, playing {@link #sampleMem} in place */
+    private final SpcDsp dsp = new SpcDsp();
+    /** the register writes the DSP is yet to get: register, value, the samples to hold after it */
+    private final java.util.ArrayDeque<int[]> writes = new java.util.ArrayDeque<>();
+    private int delay;
+
+    /** rWrite/rWriteDelay: queued for the DSP, the delay above the register; ram writes are in place already */
+    @Override
+    protected void rWrite(int addr, int v) {
+        if (!skipRegisterWrites && (addr & RAM) == 0) writes.add(new int[] {addr & 0x7f, v & 0xff, (addr >> 8) & 0xff});
+        super.rWrite(addr, v);
+    }
+
+    @Override
+    public boolean hasAcquire() {
+        return true;
+    }
+
+    /** furnace's DSP (the accurate one) is not libgme's, which the VGM path has */
+    @Override
+    public boolean preferDirect() {
+        return true;
+    }
+
+    @Override
+    public int getOutputCount() {
+        return 2;
+    }
+
+    /** acquire: a queued write when the last one's hold is over, then 32 DSP clocks a sample */
+    @Override
+    public void acquire(short[][] buf, int len) {
+        for (int h = 0; h < len; h++) {
+            if (--delay <= 0) {
+                delay = 0;
+                int[] w = writes.poll();
+                if (w != null) {
+                    dsp.write(w[0], w[1]);
+                    delay = w[2];
+                }
+            }
+            dsp.run(32);
+            buf[0][h] = (short) dsp.outL;
+            buf[1][h] = (short) dsp.outR;
+        }
     }
 
     private void ramWrite(int addr, int v) {
@@ -715,7 +763,11 @@ public class PlatformSNES extends DivDispatch {
 
     @Override
     public void reset() {
+        writes.clear();
+        delay = 0;
         System.arraycopy(copyOfSampleMem, 0, sampleMem, 0, 65536);
+        dsp.init(sampleMem);
+        dsp.setupInterpolation(!interpolationOff);
         sampleTableBase = 0x400;
         rWrite(0x5d, sampleTableBase >> 8);
         rWrite(0x0c, 127); // global volume left

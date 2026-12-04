@@ -35,6 +35,8 @@ public class DirectRenderer {
     private final DivSong song;
     /** the dispatches rendered here, by system index (null: not here) */
     private final DivDispatch[] direct;
+    /** the direct systems without a chip of their own, by system index (null: none) */
+    private final ChipBridge[] bridge;
     /** furnace's wav export renders in buffers of this many samples, and a tick is cut at their ends */
     private static final int EXPORT_BUFSIZE = 2048;
     /** blip_buf's time unit (the 64 bit build: pre_shift 32 + 20) */
@@ -46,7 +48,13 @@ public class DirectRenderer {
     private long pos;
     /** the output buffers, the high pass state */
     private short[][][] chipBuf;
-    private final float[][] hp;
+    /** per direct system and chip output: furnace's blip_buf, the last level fed (temp, prevSample) */
+    private final Blip[][] blip;
+    private final int[][] temp, prevSample;
+    /** per direct system: the first samples are the DC offset, not a step (getDCOffRequired with the high pass) */
+    private final boolean[] dcOffCompensation;
+    /** per direct system and chip output: the tick's samples out of blip_buf */
+    private short[][][] blipOut;
     private int ticks;
 
     /**
@@ -60,20 +68,45 @@ public class DirectRenderer {
         e.load(song, RATE, Platforms.factory());
         e.changeSong(subSong);
         direct = new DivDispatch[song.systemLen];
+        bridge = new ChipBridge[song.systemLen];
         factor = new long[song.systemLen];
         offset = new long[song.systemLen];
         avail = new int[song.systemLen];
         chipBuf = new short[song.systemLen][][];
-        hp = new float[song.systemLen][2];
+        blip = new Blip[song.systemLen][];
+        temp = new int[song.systemLen][];
+        prevSample = new int[song.systemLen][];
+        dcOffCompensation = new boolean[song.systemLen];
+        blipOut = new short[song.systemLen][][];
         for (int i = 0; i < song.systemLen; i++) {
-            if (isDirect[i] && e.dispatches[i].hasAcquire()) {
-                direct[i] = e.dispatches[i];
-                chipBuf[i] = new short[Math.max(1, direct[i].getOutputCount())][1024];
+            if (!isDirect[i]) continue;
+            DivDispatch d = e.dispatches[i];
+            if (!d.hasAcquire()) {
+                bridge[i] = ChipBridge.of(song.system[i], d);
+                if (bridge[i] == null) continue;
+                d.toggleRegisterDump(true);
+            }
+            {
+                direct[i] = d;
+                int rate = bridge[i] != null ? bridge[i].rate : d.rate;
+                chipBuf[i] = new short[bridge[i] != null ? 2 : Math.max(1, d.getOutputCount())][1024];
                 // blip_set_rates(): the factor rounded up
-                double f = (double) (1L << TIME_BITS) * RATE / direct[i].rate;
+                double f = (double) (1L << TIME_BITS) * RATE / rate;
                 factor[i] = (long) f;
                 if (factor[i] < f) factor[i]++;
                 offset[i] = factor[i] / 2; // blip_clear()
+                int outs = chipBuf[i].length;
+                blip[i] = new Blip[outs];
+                for (int o = 0; o < outs; o++) {
+                    blip[i][o] = new Blip(4096);
+                    blip[i][o].setRates(rate, RATE);
+                    blip[i][o].setDc(true); // audioHiPass, on by default
+                    blip[i][o].clear();
+                }
+                temp[i] = new int[outs];
+                prevSample[i] = new int[outs];
+                blipOut[i] = new short[outs][1024];
+                dcOffCompensation[i] = d.getDCOffRequired();
             }
         }
         e.play();
@@ -109,17 +142,27 @@ public class DirectRenderer {
             if (d == null) continue;
             int n = chipSamples(i, cycles);
             int outs = chipBuf[i].length;
-            if (d.hasAcquireDirect()) {
-                // n clocks of level changes, integrated into the tick's output samples
-                if (chipBuf[i][0].length < cycles) chipBuf[i] = new short[outs][cycles + 256];
-                stepsToSamples(i, d, n, cycles);
-                n = cycles;
+            if (blipOut[i][0].length < cycles) blipOut[i] = new short[outs][cycles + 256];
+            if (d.hasAcquireDirect() && bridge[i] == null) {
+                // the dispatch puts its level changes in blip_buf itself, at its clocks
+                Blip[] bbs = blip[i];
+                if (n > 0) d.acquireDirect((o, time, delta) -> {
+                    if (o < outs) bbs[o].addDelta(time, delta);
+                }, n);
             } else {
-                if (chipBuf[i][0].length < n) {
-                    chipBuf[i] = new short[outs][n + 256];
+                if (chipBuf[i][0].length < n) chipBuf[i] = new short[outs][n + 256];
+                if (bridge[i] != null) {
+                    bridged(i, d, n, cycles);
+                } else {
+                    for (short[] b : chipBuf[i]) java.util.Arrays.fill(b, 0, n, (short) 0);
+                    if (n > 0) d.acquire(chipBuf[i], n);
                 }
-                for (short[] b : chipBuf[i]) java.util.Arrays.fill(b, 0, n, (short) 0);
-                if (n > 0) d.acquire(chipBuf[i], n);
+                fillBuf(i, n);
+            }
+            for (int o = 0; o < outs; o++) {
+                blip[i][o].endFrame(n);
+                int got = blip[i][o].read(blipOut[i][o], 0, cycles);
+                if (got < cycles) java.util.Arrays.fill(blipOut[i][o], got, cycles, (short) 0);
             }
 
             float vol = song.systemVol[i] * d.getPostAmp() * song.masterVol;
@@ -127,76 +170,59 @@ public class DirectRenderer {
             float volL = vol * Math.min(1f, 1f - pan) * Math.min(1f, 1f + panFR);
             float volR = vol * Math.min(1f, 1f + pan) * Math.min(1f, 1f + panFR);
             for (int ch = 0; ch < 2; ch++) {
-                short[] src = routed(i, ch, n);
+                short[] src = routed(i, ch, cycles);
                 float v = ch == 0 ? volL : volR;
                 int[] dst = out[ch];
-                for (int k = 0; k < cycles; k++) {
-                    float x;
-                    if (n == 0) {
-                        x = 0;
-                    } else if (n >= cycles) { // average what falls in the output sample
-                        int a = (int) ((long) k * n / cycles), b = (int) ((long) (k + 1) * n / cycles);
-                        long sum = 0;
-                        for (int j = a; j < b; j++) sum += src[j];
-                        x = b > a ? (float) sum / (b - a) : src[Math.min(a, n - 1)];
-                    } else {
-                        x = src[(int) ((long) k * n / cycles)];
-                    }
-                    // blip_buf's high pass (bass shift 9)
-                    hp[i][ch] += (x - hp[i][ch]) / 512f;
-                    dst[k] += (int) ((x - hp[i][ch]) * v);
-                }
+                for (int k = 0; k < cycles; k++) dst[k] += (int) (src[k] * v);
             }
         }
         pos += cycles;
         return cycles;
     }
 
-    /** per direct system and output: the level an {@link DivDispatch#acquireDirect} dispatch is at */
-    private long[][] levels;
-    /** per output: the deltas taking full effect from an output sample on, and those within it */
-    private double[][] stepAt, partAt;
+    /** DivDispatchContainer::fillBuf(): a chip's samples into blip_buf as level changes */
+    private void fillBuf(int i, int n) {
+        int outs = chipBuf[i].length;
+        if (dcOffCompensation[i] && n > 0) {
+            dcOffCompensation[i] = false;
+            for (int o = 0; o < outs; o++) prevSample[i][o] = chipBuf[i][o][0];
+        }
+        for (int o = 0; o < outs; o++) {
+            short[] b = chipBuf[i][o];
+            Blip bb = blip[i][o];
+            for (int j = 0; j < n; j++) {
+                if (b[j] == temp[i][o]) continue;
+                temp[i][o] = b[j];
+                bb.addDelta(j, temp[i][o] - prevSample[i][o]);
+                prevSample[i][o] = temp[i][o];
+            }
+        }
+    }
 
     /**
-     * runs {@code n} clocks of an {@link DivDispatch#acquireDirect} dispatch into {@code cycles} output
-     * samples of its chip buffer, each the mean of the level over the sample (blip_buf's band limited step,
-     * as a box)
+     * a bridged system's tick: its register writes reach its chip at their delays (the dump's
+     * 0xfffffffe entries, in the dispatch's rate), the chip rendering between them
      */
-    private void stepsToSamples(int i, DivDispatch d, int n, int cycles) {
-        int outs = chipBuf[i].length;
-        if (levels == null) levels = new long[direct.length][];
-        if (levels[i] == null) levels[i] = new long[outs];
-        if (stepAt == null || stepAt.length < outs || stepAt[0].length < cycles + 2) {
-            stepAt = new double[outs][cycles + 256];
-            partAt = new double[outs][cycles + 256];
-        }
-        for (int o = 0; o < outs; o++) {
-            java.util.Arrays.fill(stepAt[o], 0, cycles + 2, 0);
-            java.util.Arrays.fill(partAt[o], 0, cycles + 2, 0);
-        }
-        if (n > 0) {
-            d.acquireDirect((out, time, delta) -> {
-                if (out >= outs) return;
-                double at = (double) time * cycles / n;
-                int k = (int) at;
-                if (k >= cycles) {
-                    stepAt[out][cycles] += delta;
-                    return;
-                }
-                partAt[out][k] += delta * (1 - (at - k)); // the part of sample k after the change
-                stepAt[out][k + 1] += delta;
-            }, n);
-        }
-        for (int o = 0; o < outs; o++) {
-            double run = levels[i][o];
-            short[] b = chipBuf[i][o];
-            for (int k = 0; k < cycles; k++) {
-                run += stepAt[o][k];
-                b[k] = (short) Math.clamp(Math.round(run + partAt[o][k]), -32768, 32767);
+    private void bridged(int i, DivDispatch d, int n, int cycles) {
+        ChipBridge b = bridge[i];
+        java.util.List<DivDispatch.RegWrite> writes = d.getRegisterWrites();
+        int done = 0;
+        double delay = 0;
+        for (DivDispatch.RegWrite w : writes) {
+            if (w.addr() == 0xfffffffe) {
+                delay += (double) w.val() * b.rate / Math.max(1, d.rate);
+                continue;
             }
-            run += stepAt[o][cycles];
-            levels[i][o] = Math.round(run);
+            if ((w.addr() & 0xffff0000) == 0xffff0000) continue; // stream and bank commands
+            int at = Math.min(n, (int) delay);
+            if (at > done) {
+                b.acquire(chipBuf[i], done, at - done);
+                done = at;
+            }
+            b.write(w.addr(), w.val());
         }
+        writes.clear();
+        if (n > done) b.acquire(chipBuf[i], done, n - done);
     }
 
     /**
@@ -266,13 +292,13 @@ public class DirectRenderer {
                 routes[i] = new int[][] {l[0].stream().mapToInt(Integer::intValue).toArray(), l[1].stream().mapToInt(Integer::intValue).toArray()};
             }
         }
-        int[] r = routes[sys][ch];
-        if (r.length == 1) return chipBuf[sys][r[0]];
+        int[] r = bridge[sys] != null ? new int[] {ch} : routes[sys][ch];
+        if (r.length == 1) return blipOut[sys][r[0]];
         if (routeBuf[ch].length < n) routeBuf[ch] = new short[n + 256];
         short[] dst = routeBuf[ch];
         for (int j = 0; j < n; j++) {
             int sum = 0;
-            for (int o : r) sum += chipBuf[sys][o][j];
+            for (int o : r) sum += blipOut[sys][o][j];
             dst[j] = (short) Math.clamp(sum, -32768, 32767);
         }
         return dst;

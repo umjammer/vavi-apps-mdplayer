@@ -488,4 +488,9 @@ public class PlatformSupervision extends DivDispatch {
         reset();
         return 4;
     }
+
+    @Override
+    public boolean getDCOffRequired() {
+        return true;
+    }
 }

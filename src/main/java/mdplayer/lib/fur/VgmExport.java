@@ -896,14 +896,14 @@ public class VgmExport {
             }
             if (willExport[i]) {
                 d.toggleRegisterDump(true);
-            } else if (!d.hasAcquire() && !result.unsupported.contains(sys)) {
+            } else if (!d.hasAcquire() && !ChipBridge.supports(sys) && !result.unsupported.contains(sys)) {
                 result.unsupported.add(sys);
             }
         }
         // what the VGM leaves out, played by the engine itself
         result.direct = new boolean[n];
         for (int i = 0; i < n; i++) {
-            result.direct[i] = !willExport[i] && e.dispatches[i].hasAcquire();
+            result.direct[i] = !willExport[i] && (e.dispatches[i].hasAcquire() || ChipBridge.supports(song.system[i]));
         }
         if (DirectRenderer.any(result.direct)) {
             extClock[VgmExt.FUR_DIRECT] = DirectRenderer.RATE;
@@ -1665,7 +1665,7 @@ public class VgmExport {
                 // of the data (0x40-0x5f bit 7: waveform/fine, 0xc0-0xdf bit 5: EG shift/reverb), and an OPM takes
                 // them as its own: MUL 0 drops a note an octave, so drop them here (furnace writes them as-is)
                 if (isOpzOnly(addr & 0xff, val)) break;
-                w3(4 | baseAddr1, addr, val);
+                opzPan[isSecond ? 1 : 0].write(addr & 0xff, val, (a, v) -> w3(4 | baseAddr1, a, v));
                 break;
             case SEGAPCM:
                 w.writeC(0xc0);
@@ -1900,8 +1900,47 @@ public class VgmExport {
         w.writeC(val & 0xff);
     }
 
+    /** per VGM OPM that carries an OPZ, its panning */
+    private final OpzPan[] opzPan = {new OpzPan(), new OpzPan()};
+
+    /**
+     * an OPZ's register write to an OPM's, its panning made the OPM's. the OPZ turns a channel's output on
+     * by $20 bit 7 and to both sides by $30 bit 0 (ymfm: left = $30.0 | !$20.7, right = $20.7 | $30.0); an
+     * OPM has $20 bit 6 left and bit 7 right, and no use for $30's low bits. alone, furnace's $20 writes
+     * (bit 7 only) leave the OPM's left silent.
+     */
+    static final class OpzPan {
+        private final int[] r20 = new int[8], r30 = new int[8];
+        private final boolean[] has20 = new boolean[8];
+
+        void write(int addr, int val, java.util.function.BiConsumer<Integer, Integer> out) {
+            if (addr >= 0x20 && addr < 0x28) {
+                int ch = addr & 7;
+                r20[ch] = val;
+                has20[ch] = true;
+                out.accept(addr, opm20(ch));
+            } else if (addr >= 0x30 && addr < 0x38) {
+                int ch = addr & 7;
+                out.accept(addr, val);
+                if (((r30[ch] ^ val) & 1) != 0 && has20[ch]) {
+                    r30[ch] = val;
+                    out.accept(0x20 + ch, opm20(ch));
+                }
+                r30[ch] = val;
+            } else {
+                out.accept(addr, val);
+            }
+        }
+
+        private int opm20(int ch) {
+            boolean both = (r30[ch] & 1) != 0, on = (r20[ch] & 0x80) != 0;
+            boolean l = both || !on, r = on || both;
+            return (r20[ch] & 0x3f) | (l ? 0x40 : 0) | (r ? 0x80 : 0);
+        }
+    }
+
     /** whether an OPZ register write has no OPM register to go to */
-    private static boolean isOpzOnly(int addr, int val) {
+    static boolean isOpzOnly(int addr, int val) {
         if (addr < 0x20) {
             return switch (addr) {
                 case 0x01, 0x08, 0x0f, 0x10, 0x11, 0x12, 0x14, 0x18, 0x19, 0x1b -> false;
