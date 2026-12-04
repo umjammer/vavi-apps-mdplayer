@@ -45,7 +45,7 @@ public class VgmExport {
      */
     static final java.util.Set<DivSystem> EXTENDED = java.util.EnumSet.of(DivSystem.BUBSYS_WSG, DivSystem.MSM5232,
             DivSystem.VRC6, DivSystem.N163, DivSystem.MMC5, DivSystem.C64_6581, DivSystem.C64_8580, DivSystem.SNES,
-            DivSystem.AMIGA);
+            DivSystem.AMIGA, DivSystem.ESFM);
 
     /** @return the {@link VgmExt} type mdplayer plays a system as, 0 for none */
     static int extTypeOf(DivSystem sys) {
@@ -57,6 +57,7 @@ public class VgmExport {
             case C64_8580 -> VgmExt.SID_8580;
             case SNES -> VgmExt.SNES;
             case AMIGA -> VgmExt.AMIGA;
+            case ESFM -> VgmExt.ESFM;
             default -> 0;
         };
     }
@@ -621,7 +622,7 @@ public class VgmExport {
                         writeES5506[0] = d;
                     }
                     break;
-                case VRC6, N163, MMC5, C64_6581, C64_8580, SNES, AMIGA: {
+                case VRC6, N163, MMC5, C64_6581, C64_8580, SNES, AMIGA, ESFM: {
                     int t = extTypeOf(sys);
                     boolean hasRam = sys == DivSystem.SNES || sys == DivSystem.AMIGA;
                     if (extClock[t] == 0) {
@@ -1716,7 +1717,7 @@ public class VgmExport {
                 w.writeS_BE(addr & 0xfffe);
                 w.writeC(val & 0xff);
                 break;
-            case VRC6, N163, MMC5, C64_6581, C64_8580:
+            case VRC6, N163, MMC5, C64_6581, C64_8580, ESFM:
                 w.writeC(VgmExt.CMD);
                 w.writeC((isSecond ? 0x80 : 0) | extTypeOf(sys));
                 w.writeS_BE(addr & 0xffff);

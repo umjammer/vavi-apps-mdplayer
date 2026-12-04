@@ -17,12 +17,13 @@ into `mdplayer.lib.fur`.
 
 ## systems
 
-played (60), each checked against a furnace render or furnace's own VGM, see below
+played (61), each checked against a furnace render or furnace's own VGM, see below
 
 | family   | systems                                                                         |
 |----------|---------------------------------------------------------------------------------|
 | FM       | YM2151, OPZ (YM2414), YM2203, YM2608, YM2610, YM2610B, YM2612, YM2413, VRC7, OPL, OPL2, OPL3, Y8950, OPL4 |
 | FM (ch 3) | the extended channel 3 and CSM of YM2612 (also DualPCM), YM2203, YM2608, YM2610, YM2610B |
+| FM (ext) | ESFM (ESS ES1xxx)                                                              |
 | PSG      | SN76489, T6W28, AY-3-8910, AY8930, SAA1099, POKEY                               |
 | PSG (ext) | SID 6581, SID 8580, MSM5232                                                    |
 | wave     | Game Boy, PC Engine, NES, FDS, SCC, SCC+, WonderSwan, Virtual Boy               |
@@ -39,7 +40,7 @@ ported, not played
   is an empty stub and mdsound has only the ES5505; the port is unvalidated
 
 not played (no VGM form, no emulator here): Lynx, TIA, SID2, SID3, GBA, NDS, PET, VIC-20, TED,
-PV-1000, Dave, ESFM, PCM DAC, K007232, Namco WSG/C15/C30, µPD1771C, PC Speaker, Pokémon Mini, Pong,
+PV-1000, Dave, PCM DAC, K007232, Namco WSG/C15/C30, µPD1771C, PC Speaker, Pokémon Mini, Pong,
 PowerNoise, SM8521, Supervision, VERA, YMU759, ZX beeper, Sound Unit, Bifurcator, 5E01, Dummy
 
 ## VGM extension
@@ -51,7 +52,7 @@ mdplayer reads; other players skip the unknown command and data block and play t
   volume table: `u8 count`, then per chip `u8 type, u32 clock` (bit 30: a second chip)
 * write: `E2 tt aa aa dd`, type `tt` (bit 7: second chip), a 16-bit big-endian address, the data
 * ram: data block type `0xDF`, `u8 type, u32 start, data`
-* types: 1 VRC6, 2 N163, 3 MMC5, 4 SID 6581, 5 SID 8580, 6 SNES, 7 Amiga
+* types: 1 VRC6, 2 N163, 3 MMC5, 4 SID 6581, 5 SID 8580, 6 SNES, 7 Amiga, 8 ESFM
 
 addresses are the chip's own: the cartridge's for VRC6 (0x9000..), N163 (0x4800/0xf800) and MMC5
 (0x5000..), the SID's 0..0x18. the SNES writes `(delay << 8) | register`: furnace lets one DSP write
@@ -70,8 +71,14 @@ from the audio interrupt. it also replays furnace's write queue: one write a col
 6144 colour clocks of nothing after DMA goes off. pseudo registers $300/$302/$304 carry the LED filter,
 the model and the stereo separation, and the output is furnace's: its stereo mix and two-pole filter
 
+ESFM writes its native mode registers (0x000..0x7ff: 32 a channel, 8 an operator, the key ons from
+0x240); the pseudo register 0x800 picks the revision (0 clips, 1 overflows as the ES1869 and later).
+furnace feeds the chip one write a sample and makes its hard reset wait with dummy writes to 0x25f,
+so those stay in the VGM and `EsfmSoundInst` replays the queue the same way
+
 the emulators: nsfplay's VRC6, N163 and MMC5 from mdsound (`NpSoundInst`), reSID from the SID driver
-(`SidSoundInst`), libgme's `SpcDsp` from vavi-sound-emu (`SpcSoundInst`), and Paula from
+(`SidSoundInst`), libgme's `SpcDsp` from vavi-sound-emu (`SpcSoundInst`), ESFMu (`lib/esfm`, `EsfmSoundInst`, LGPL-2.1-or-later, ported
+in its native mode only: furnace never leaves it), and Paula from
 [AmiJa](https://github.com/zolfrik/amija-amiga-emulator) (`lib/amiga`, `PaulaSoundInst`). AmiJa is not
 on maven, so its `Paula` (the audio channels' state machine unchanged, the disk, UART, pots and CPU
 interrupts cut) and `BlepMixer` are copied in, GPL-3.0-or-later; `AmigaAudio` stands in for Agnus:
@@ -101,6 +108,11 @@ per system, with furnace's own WAV renders as the reference
   end of the song (furnace's file then goes on past the loop). The YM2203's and YM2608's `rate`, in
   which a hard reset's wait is counted, is ymfm's at furnace's default core (clock / 24, clock / 48);
   it was 3 times slower before
+* ESFM has no VGM in furnace; a local furnace build patched to write it as type 8 (`vgmOps.cpp`, two
+  cases) gives the register reference: the chip run and the 40 ESFM demos write the same registers at
+  the same samples as the port up to the song's end. the Java ESFMu is checked against the C one fed
+  the same queue, sample for sample: identical on all of them. the chip run through mdplayer: pitch
+  259/259, envelope 0.9997
 * `FurDriverTest#play` plays each through mdplayer itself: sound, fmdsp channels and key-ons
   (`-Dfur.files=a.fur,b.fur`)
 

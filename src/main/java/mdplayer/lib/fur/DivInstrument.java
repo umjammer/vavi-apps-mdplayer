@@ -356,11 +356,21 @@ public class DivInstrument {
         public static class Operator {
             public int delay, outLvl, modIn, left = 1, right = 1, fixed;
             public int ct, dt;
+
+            public void copyFrom(Operator o) {
+                delay = o.delay; outLvl = o.outLvl; modIn = o.modIn; left = o.left; right = o.right; fixed = o.fixed;
+                ct = o.ct; dt = o.dt;
+            }
+        }
+
+        public void copyFrom(ESFM o) {
+            noise = o.noise;
+            for (int i = 0; i < 4; i++) op[i].copyFrom(o.op[i]);
         }
 
         public final Operator[] op = {new Operator(), new Operator(), new Operator(), new Operator()};
 
-        ESFM() {
+        public ESFM() {
             op[0].modIn = 4;
             op[1].modIn = 7;
             op[2].modIn = 7;

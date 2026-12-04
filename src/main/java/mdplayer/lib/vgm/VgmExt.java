@@ -61,6 +61,16 @@ public final class VgmExt {
      */
     public static final int AMIGA = 7;
 
+    /**
+     * ESS ESFM, native mode: the registers 0x000..0x7ff, clock 14.32 MHz (a sample is clock / 288).
+     * the pseudo register {@link #ESFM_REVISION} picks the revision (0 clips, 1 overflows as the
+     * ES1869 and later do). the writes reach the chip one a sample, as in furnace
+     */
+    public static final int ESFM = 8;
+
+    /** see {@link #ESFM} */
+    public static final int ESFM_REVISION = 0x800;
+
     /** the most chip ram an Amiga has */
     public static final int AMIGA_RAM_SIZE = 1 << 21;
 
@@ -74,6 +84,7 @@ public final class VgmExt {
             case SID_8580 -> "SID8580";
             case SNES -> "S-DSP";
             case AMIGA -> "Paula";
+            case ESFM -> "ESFM";
             default -> "EXT" + type;
         };
     }
