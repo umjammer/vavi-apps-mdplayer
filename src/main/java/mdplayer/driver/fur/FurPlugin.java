@@ -65,7 +65,7 @@ public class FurPlugin extends VGMPlugin implements Compilable, HasSongNo {
     /** turns the module's sub song {@link #songNo} into a VGM */
     @Override
     public void compile() {
-        if (dataBuf == null || !FurLoader.isFur(dataBuf)) {
+        if (dataBuf == null || !FurLoader.isModule(dataBuf)) {
             return;
         }
         try {

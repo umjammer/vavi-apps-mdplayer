@@ -73,7 +73,7 @@ public class FurDriver extends VgmDriver implements DriverChannelsSource {
      */
     @Override
     public MetaData retrieveMetaData(byte[] buf, Object... args) {
-        if (!FurLoader.isFur(buf)) {
+        if (!FurLoader.isModule(buf)) {
             return super.retrieveMetaData(buf, args);
         }
         try {

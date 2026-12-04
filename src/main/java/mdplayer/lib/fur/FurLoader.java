@@ -79,6 +79,30 @@ public final class FurLoader {
         return file.length >= 16 && new String(file, 0, 16, StandardCharsets.ISO_8859_1).equals(MAGIC);
     }
 
+    /**
+     * whether {@code file} is a module, compressed or not ({@link #isFur} sees only an uncompressed
+     * one, most modules furnace saves are zlib streams)
+     */
+    public static boolean isModule(byte[] file) {
+        if (file == null) return false;
+        if (isFur(file)) return true;
+        if (file.length < 2 || (file[0] & 0xff) != 0x78 || (((file[0] & 0xff) << 8) | (file[1] & 0xff)) % 31 != 0) return false;
+        Inflater inflater = new Inflater();
+        try {
+            inflater.setInput(file);
+            byte[] head = new byte[MAGIC.length()];
+            int n = 0;
+            while (n < head.length && !inflater.finished() && !inflater.needsInput()) {
+                n += inflater.inflate(head, n, head.length - n);
+            }
+            return n == head.length && isFur(head);
+        } catch (java.util.zip.DataFormatException e) {
+            return false;
+        } finally {
+            inflater.end();
+        }
+    }
+
     /** loads a (possibly compressed) .fur module */
     public static DivSong load(byte[] file) throws FurException {
         byte[] data = decompress(file);

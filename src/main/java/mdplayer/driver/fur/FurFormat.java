@@ -128,7 +128,9 @@ public class FurFormat extends BaseFileFormat {
 
     @Override
     public int getMarkSize() {
-        return 64;
+        // a zlib stream's dynamic Huffman tables come before the first byte: the magic of
+        // demos/quickstart.fur inflates out of 200 bytes or so, the tables are 300 at most
+        return 1024;
     }
 
     private static final byte[] MAGIC = FurLoader.MAGIC.getBytes(StandardCharsets.US_ASCII);
