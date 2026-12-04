@@ -117,6 +117,35 @@ public final class Platforms {
             g.setSoftPCM(true);
             return g;
         });
+        // the extended channel 3, and CSM
+        platforms.put(DivSystem.YM2612_EXT, PlatformGenesisExt::new);
+        platforms.put(DivSystem.YM2612_CSM, () -> {
+            PlatformGenesisExt g = new PlatformGenesisExt();
+            g.setCSMChannel(6);
+            return g;
+        });
+        platforms.put(DivSystem.YM2612_DUALPCM_EXT, () -> {
+            PlatformGenesisExt g = new PlatformGenesisExt();
+            g.setSoftPCM(true);
+            return g;
+        });
+        opnExt(DivSystem.YM2203_EXT, DivSystem.YM2203_CSM, PlatformYM2203Ext::new);
+        opnExt(DivSystem.YM2608_EXT, DivSystem.YM2608_CSM, PlatformYM2608Ext::new);
+        opnExt(DivSystem.YM2610_FULL_EXT, DivSystem.YM2610_CSM, PlatformYM2610Ext::new);
+        opnExt(DivSystem.YM2610B_EXT, DivSystem.YM2610B_CSM, () -> new PlatformYM2610Ext(true));
+    }
+
+    private static void opnExt(DivSystem ext, DivSystem csm, Supplier<? extends PlatformYM2203> factory) {
+        platforms.put(ext, () -> {
+            PlatformYM2203 d = factory.get();
+            d.setCSM(false);
+            return d;
+        });
+        platforms.put(csm, () -> {
+            PlatformYM2203 d = factory.get();
+            d.setCSM(true);
+            return d;
+        });
     }
 
     private static void opl(DivSystem system, int type, boolean drums) {

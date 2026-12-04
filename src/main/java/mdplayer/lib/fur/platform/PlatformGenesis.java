@@ -51,7 +51,7 @@ public class PlatformGenesis extends PlatformOPN {
     protected final Channel[] chan = new Channel[10];
     protected final boolean[] isMuted = new boolean[10];
 
-    protected boolean extMode, softPCM, noExtMacros, sharedExtBlock, msw;
+    protected boolean softPCM, msw;
     protected int chipType;
     protected int interruptSimCycles;
 

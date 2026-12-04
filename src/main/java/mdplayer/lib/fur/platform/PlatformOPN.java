@@ -12,6 +12,7 @@ package mdplayer.lib.fur.platform;
 
 import mdplayer.lib.fur.DivCommand;
 import mdplayer.lib.fur.DivConfig;
+import mdplayer.lib.fur.DivEngine;
 import mdplayer.lib.fur.DivPitchTable;
 import mdplayer.lib.fur.SharedChannel;
 
@@ -83,6 +84,8 @@ public abstract class PlatformOPN extends PlatformFMBase {
     protected int ssgVol = 128;
     protected int fmVol = 256;
     protected boolean extSys, fbAllOps;
+    /** the extended channel's operators are played one by one (FM_EXTCH) */
+    protected boolean extMode, noExtMacros, sharedExtBlock;
     protected int useCombo;
 
     protected DivConfig ayFlags = new DivConfig();
@@ -100,6 +103,25 @@ public abstract class PlatformOPN extends PlatformFMBase {
         ayDiv = a;
         extSys = isExtSys;
         csmChan = cc;
+    }
+
+    // what OPNExt, which is not a dispatch, needs of its host
+
+    DivEngine engine() {
+        return parent;
+    }
+
+    int clock() {
+        return chipClock;
+    }
+
+    /** VOL_SCALE_LOG_BROKEN(x, y, 127) */
+    int scaleTL(int x, int y) {
+        return volScaleLogBroken(x, y, 127);
+    }
+
+    boolean arpStrat() {
+        return newArpStrat();
     }
 
     /** NOTE_FNUM_BLOCK with this chip's frequency base */

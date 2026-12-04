@@ -462,7 +462,8 @@ public class PlatformYM2608 extends PlatformYM2203 {
         ssgVol = flags.getInt("ssgVol", 128);
         fmVol = flags.getInt("fmVol", 256);
         memConfig = (flags.getBool("memROM", false) ? 1 : 0) | (flags.getBool("memParallel", true) ? 2 : 0);
-        rate = chipClock / (fmDivBase * 2);
+        // ymfm's sample_rate at furnace's OPN_FIDELITY_MIN (its default core): what the hard reset waits count in
+        rate = chipClock / 48;
         immWrite(0x2d, 0xff);
         immWrite(prescale, 0xff);
         ay.setExtClockDiv(chipClock, ayDiv);

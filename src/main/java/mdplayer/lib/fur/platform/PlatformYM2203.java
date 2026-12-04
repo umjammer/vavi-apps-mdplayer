@@ -40,7 +40,6 @@ public class PlatformYM2203 extends PlatformOPN {
     protected final OPNChannelStereo[] chan;
     protected final boolean[] isMuted;
     protected PlatformAY8910 ay;
-    protected boolean extMode, noExtMacros, sharedExtBlock;
     protected int prescale = 0x2d;
     protected int isCSM;
 
@@ -58,6 +57,20 @@ public class PlatformYM2203 extends PlatformOPN {
         this.stereo = stereo;
         chan = new OPNChannelStereo[chanCount + 1];
         isMuted = new boolean[chanCount + 1];
+    }
+
+    /**
+     * setCSM of the ext ports: the CSM channel comes after the FM channels and moves the others up
+     * by one. Without it, the CSM channel is one past the last, where no note reaches it.
+     */
+    public void setCSM(boolean csm) {
+        int d = (csm ? 1 : 0) - isCSM;
+        isCSM = csm ? 1 : 0;
+        psgChanOffs += d;
+        adpcmAChanOffs += d;
+        adpcmBChanOffs += d;
+        chanNum += d;
+        csmChan = csm ? fmCount : chanNum;
     }
 
     protected boolean isPsg(int ch) {
@@ -838,7 +851,8 @@ public class PlatformYM2203 extends PlatformOPN {
         fbAllOps = flags.getBool("fbAllOps", false);
         ssgVol = flags.getInt("ssgVol", 128);
         fmVol = flags.getInt("fmVol", 256);
-        rate = chipClock / (fmDivBase * 2);
+        // ymfm's sample_rate at furnace's OPN_FIDELITY_MIN (its default core): what the hard reset waits count in
+        rate = chipClock / 24;
         immWrite(0x2d, 0xff);
         immWrite(prescale, 0xff);
         ay.setExtClockDiv(chipClock, ayDiv);

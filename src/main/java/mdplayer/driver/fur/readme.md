@@ -17,11 +17,12 @@ into `mdplayer.lib.fur`.
 
 ## systems
 
-played (49), each checked against a furnace render, see below
+played (60), each checked against a furnace render or furnace's own VGM, see below
 
 | family   | systems                                                                         |
 |----------|---------------------------------------------------------------------------------|
 | FM       | YM2151, OPZ (YM2414), YM2203, YM2608, YM2610, YM2610B, YM2612, YM2413, VRC7, OPL, OPL2, OPL3, Y8950, OPL4 |
+| FM (ch 3) | the extended channel 3 and CSM of YM2612 (also DualPCM), YM2203, YM2608, YM2610, YM2610B |
 | PSG      | SN76489, T6W28, AY-3-8910, AY8930, SAA1099, POKEY                               |
 | PSG (ext) | SID 6581, SID 8580, MSM5232                                                    |
 | wave     | Game Boy, PC Engine, NES, FDS, SCC, SCC+, WonderSwan, Virtual Boy               |
@@ -94,6 +95,12 @@ per system, with furnace's own WAV renders as the reference
   multiplexing), 0.999; Bubble System 0.9994; MSM5232 within 1%; SID 6581 37/37 and 8580 39/39 notes;
   SNES 259/259, 0.9996; Amiga 259/262 (the 3 are note onsets), 0.9973. Amiga's wavetable mode is
   not checked: the chip run plays a sample
+* the extended channel 3 and CSM modes (`OPNExt`, the five ext dispatches of furnace being one file
+  five times) are checked against furnace's own `-vgmout`: 9 demos, YM2612 EXT/CSM/DualPCM EXT, YM2203
+  EXT, YM2608 EXT, YM2610 EXT, YM2610B EXT, write the same registers at the same samples up to the
+  end of the song (furnace's file then goes on past the loop). The YM2203's and YM2608's `rate`, in
+  which a hard reset's wait is counted, is ymfm's at furnace's default core (clock / 24, clock / 48);
+  it was 3 times slower before
 * `FurDriverTest#play` plays each through mdplayer itself: sound, fmdsp channels and key-ons
   (`-Dfur.files=a.fur,b.fur`)
 
