@@ -22,15 +22,16 @@ import mdplayer.lib.fur.DivPitchTableManager;
 import mdplayer.lib.fur.DivSample;
 import mdplayer.lib.fur.SharedChannel;
 
+import mdplayer.lib.es5506.Es5506;
+
 import static mdplayer.lib.fur.DivEngine.NOTE_NULL;
 
 
 /**
- * Ensoniq ES5506 (port of platform/es5506.cpp, register dump only).
+ * Ensoniq ES5506 (port of platform/es5506.cpp). It plays by {@link mdplayer.lib.fur.DirectRenderer}
+ * on {@link Es5506}.
  * <p>
- * registers are 32 bit, paged: a write goes out as 4 bytes to (reg &lt;&lt; 2) + 0..3, the page register is 0xf.
- * furnace reads the control register's STOP/DIR bits back from its emulator every tick; without one this keeps
- * the last control value written instead, so a stop the chip sets by itself at a sample's end is not seen.
+ * registers are 32 bit, paged: a write goes to the chip as 4 bytes to (reg &lt;&lt; 2) + 0..3, the page register is 0xf.
  */
 public class PlatformES5506 extends DivDispatch {
 
@@ -181,11 +182,63 @@ public class PlatformES5506 extends DivDispatch {
     private int volScale;
     private boolean amigaVol, amigaPitch;
 
+    /** furnace's QueuedHostIntf: a 32 bit register write, and the chip cycles to wait after it */
+    private record HostWrite(int addr, int val, int delay) {}
+
+    private final java.util.ArrayDeque<HostWrite> hostIntf32 = new java.util.ArrayDeque<>();
+    /** byte steps of the writes: {addr, val, delay, step} */
+    private final java.util.ArrayDeque<int[]> hostIntf8 = new java.util.ArrayDeque<>();
+    private int cycle;
+    private final Es5506 es5506 = new Es5506((bank, address) -> {
+        int i = (((bank & 3) << 21) | (address & 0x1fffff)) * 2;
+        return i + 1 < sampleMem.length ? (short) ((sampleMem[i] & 0xff) | (sampleMem[i + 1] << 8)) : 0;
+    });
+
+    private void hostWrite(int a, int d, int delay) {
+        hostIntf32.add(new HostWrite(a, d, delay));
+    }
+
+    @Override
+    public boolean hasAcquire() {
+        return true;
+    }
+
+    @Override
+    public void acquire(short[][] buf, int len) {
+        for (int h = 0; h < len; h++) {
+            while (!hostIntf32.isEmpty()) {
+                HostWrite w = hostIntf32.poll();
+                for (int st = 0; st < 4; st++) hostIntf8.add(new int[] {w.addr, w.val, st == 3 ? w.delay : 0, st});
+            }
+            es5506.tickPerf();
+            if (cycle > 0) {
+                cycle -= 2;
+            } else {
+                while (!hostIntf8.isEmpty()) {
+                    int[] w = hostIntf8.poll();
+                    int shift = 24 - (w[3] << 3);
+                    es5506.hostW((w[0] << 2) + w[3], (w[1] >>> shift) & 0xff);
+                    if (w[3] == 3 && w[2] > 0) cycle += w[2];
+                    if (cycle > 0) break;
+                }
+            }
+            for (int o = 0; o < 6; o++) {
+                buf[o << 1][h] = (short) es5506.lout(o);
+                buf[(o << 1) | 1][h] = (short) es5506.rout(o);
+            }
+        }
+    }
+
     private double pitchOffset() {
         return 16 * 2048 * (chanMax + 1);
     }
 
     private void dumpReg(int a, int d) {
+        dumpReg(a, d, 0);
+    }
+
+    private void dumpReg(int a, int d, int delay) {
+        hostWrite(a, d, delay);
         if (dumpWrites) {
             addWrite((a << 2), (d >> 24) & 0xff);
             addWrite((a << 2) | 1, (d >> 16) & 0xff);
@@ -195,6 +248,7 @@ public class PlatformES5506 extends DivDispatch {
     }
 
     private void dumpPage() {
+        hostWrite(0xf, curPage, 0);
         if (dumpWrites) {
             addWrite(0x3c, 0);
             addWrite(0x3d, 0);
@@ -210,6 +264,15 @@ public class PlatformES5506 extends DivDispatch {
             dumpPage();
         }
         dumpReg(a, d);
+    }
+
+    private void pageWriteDelayed(int p, int a, int d, int delay) {
+        if (skipRegisterWrites) return;
+        if (curPage != p) {
+            curPage = p;
+            dumpPage();
+        }
+        dumpReg(a, d, delay);
     }
 
     private void pageWriteMask(int p, int pm, int a, int d) {
@@ -228,6 +291,7 @@ public class PlatformES5506 extends DivDispatch {
             dumpPage();
         }
         chan[c].cr = d & 0xffff;
+        hostWrite(0, chan[c].cr, 0);
         if (dumpWrites) {
             addWrite(0x0, 0);
             addWrite(0x1, 0);
@@ -364,13 +428,12 @@ public class PlatformES5506 extends DivDispatch {
     public void tick(boolean sysTick) {
         for (int i = 0; i <= chanMax; i++) {
             Channel c = chan[i];
-            // furnace reads these back from the chip
             if (c.crDirValInit) {
-                c.crDirVal = c.cr & 0x41;
+                c.crDirVal = es5506.regsR(i, 0) & 0x41;
                 c.crDirValInit = false;
             }
             if (!c.crDirValChanged) {
-                c.crDirVal = c.cr & 0x41;
+                c.crDirVal = es5506.regsR(i, 0) & 0x41;
             }
             c.std.next();
             int k1 = c.k1Prev, k2 = c.k2Prev;
@@ -691,7 +754,7 @@ public class PlatformES5506 extends DivDispatch {
                         pageWrite(i, 0x06, 0); // clear ECOUNT
                         pageWrite(0x20 | i, 0x03, startPos); // set ACCUM to start address
                         pageWrite(i, 0x07, 0xffff); // set K1 and K2 to 0xffff
-                        pageWrite(i, 0x09, 0xffff); // furnace delays this 4 sample periods on its own chip only
+                        pageWriteDelayed(i, 0x09, 0xffff, (chanMax + 1) * 4 * 2); // needs to 4 sample period delay
                         pageWrite(i, 0x01, c.freq);
                         pageWrite(0x20 | i, 0x01, c.pcm.loopMode == LOOP_NONE ? c.pcm.start : c.pcm.loopStart);
                         pageWrite(0x20 | i, 0x02, c.pcm.loopMode == LOOP_NONE ? c.pcm.end : c.pcm.loopEnd);
@@ -1121,6 +1184,7 @@ public class PlatformES5506 extends DivDispatch {
     @Override
     public void muteChannel(int ch, boolean mute) {
         isMuted[ch] = mute;
+        es5506.setMute(ch, mute);
     }
 
     @Override
@@ -1163,6 +1227,8 @@ public class PlatformES5506 extends DivDispatch {
 
     @Override
     public void reset() {
+        hostIntf32.clear();
+        hostIntf8.clear();
         for (int i = 0; i < 32; i++) {
             chan[i] = new Channel(parent.song.compatFlags.linearPitch != 0);
             chan[i].pitchTable = samplePitchTable.get(-1);
@@ -1170,6 +1236,9 @@ public class PlatformES5506 extends DivDispatch {
             chan[i].outVol = amigaVol ? 64 : 255;
             chan[i].std.setEngine(parent);
         }
+        es5506.reset();
+        for (int i = 0; i < 32; i++) es5506.setMute(i, isMuted[i]);
+        cycle = 0;
         curPage = 0;
         chanMax = initChanMax;
         pageWriteMask(0x00, 0x60, 0x0b, chanMax);
@@ -1183,7 +1252,7 @@ public class PlatformES5506 extends DivDispatch {
 
     @Override
     public int getOutputCount() {
-        return 2;
+        return 12;
     }
 
     @Override

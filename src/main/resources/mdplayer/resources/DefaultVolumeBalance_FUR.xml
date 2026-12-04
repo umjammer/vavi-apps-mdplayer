@@ -1,82 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Balance>
-   <MasterVolume>2</MasterVolume>
+   <MasterVolume>-4</MasterVolume>
    <MidiVolume>0</MidiVolume>
-   <YM2612Volume>1</YM2612Volume>
-   <SN76489Volume>3</SN76489Volume>
-   <RF5C68Volume>-13</RF5C68Volume>
+   <YM2612Volume>7</YM2612Volume>
+   <SN76489Volume>9</SN76489Volume>
+   <RF5C68Volume>-7</RF5C68Volume>
    <RF5C164Volume>0</RF5C164Volume>
    <PWMVolume>0</PWMVolume>
-   <C140Volume>7</C140Volume>
-   <OKIM6258Volume>16</OKIM6258Volume>
-   <OKIM6295Volume>0</OKIM6295Volume>
-   <SEGAPCMVolume>0</SEGAPCMVolume>
-   <AY8910Volume>-12</AY8910Volume>
-   <AY8930Volume>-19</AY8930Volume>
-   <YM2413Volume>-2</YM2413Volume>
-   <HuC6280Volume>-14</HuC6280Volume>
-   <YM2151Volume>-7</YM2151Volume>
-   <YM2608Volume>-30</YM2608Volume>
+   <C140Volume>13</C140Volume>
+   <OKIM6258Volume>20</OKIM6258Volume>
+   <OKIM6295Volume>6</OKIM6295Volume>
+   <SEGAPCMVolume>6</SEGAPCMVolume>
+   <AY8910Volume>-6</AY8910Volume>
+   <AY8930Volume>-13</AY8930Volume>
+   <YM2413Volume>4</YM2413Volume>
+   <HuC6280Volume>-8</HuC6280Volume>
+   <YM2151Volume>0</YM2151Volume>
+   <YM2608Volume>-24</YM2608Volume>
    <YM2608FMVolume>0</YM2608FMVolume>
    <YM2608PSGVolume>0</YM2608PSGVolume>
    <YM2608RhythmVolume>0</YM2608RhythmVolume>
    <YM2608AdpcmVolume>0</YM2608AdpcmVolume>
-   <YM2203Volume>-7</YM2203Volume>
+   <YM2203Volume>0</YM2203Volume>
    <YM2203FMVolume>0</YM2203FMVolume>
    <YM2203PSGVolume>0</YM2203PSGVolume>
-   <YM2610Volume>-30</YM2610Volume>
+   <YM2610Volume>-24</YM2610Volume>
    <YM2610FMVolume>0</YM2610FMVolume>
    <YM2610PSGVolume>0</YM2610PSGVolume>
    <YM2610AdpcmAVolume>0</YM2610AdpcmAVolume>
    <YM2610AdpcmBVolume>0</YM2610AdpcmBVolume>
    <C352Volume>0</C352Volume>
    <K054539Volume>0</K054539Volume>
-   <K053260Volume>-31</K053260Volume>
-   <K051649Volume>-23</K051649Volume>
-   <APUVolume>11</APUVolume>
-   <DMCVolume>10</DMCVolume>
-   <FDSVolume>7</FDSVolume>
+   <K053260Volume>-25</K053260Volume>
+   <K051649Volume>-17</K051649Volume>
+   <APUVolume>0</APUVolume>
+   <DMCVolume>11</DMCVolume>
+   <FDSVolume>3</FDSVolume>
    <MMC5Volume>0</MMC5Volume>
    <N160Volume>0</N160Volume>
    <VRC6Volume>0</VRC6Volume>
    <VRC7Volume>0</VRC7Volume>
    <FME7Volume>0</FME7Volume>
    <NpNesVolume>0</NpNesVolume>
-   <DMGVolume>-16</DMGVolume>
-   <GA20Volume>9</GA20Volume>
-   <YMZ280BVolume>-19</YMZ280BVolume>
+   <DMGVolume>-10</DMGVolume>
+   <GA20Volume>15</GA20Volume>
+   <YMZ280BVolume>-13</YMZ280BVolume>
    <YMF271Volume>0</YMF271Volume>
-   <YMF262Volume>5</YMF262Volume>
-   <YMF278BVolume>-13</YMF278BVolume>
-   <MultiPCMVolume>-42</MultiPCMVolume>
-   <QSoundVolume>-7</QSoundVolume>
-   <Y8950Volume>5</Y8950Volume>
-   <YM3526Volume>5</YM3526Volume>
-   <YM3812Volume>5</YM3812Volume>
+   <YMF262Volume>11</YMF262Volume>
+   <YMF278BVolume>-7</YMF278BVolume>
+   <MultiPCMVolume>-36</MultiPCMVolume>
+   <QSoundVolume>-1</QSoundVolume>
+   <Y8950Volume>11</Y8950Volume>
+   <YM3526Volume>11</YM3526Volume>
+   <YM3812Volume>11</YM3812Volume>
    <PPZ8Volume>0</PPZ8Volume>
-   <SAA1099Volume>-6</SAA1099Volume>
+   <SAA1099Volume>0</SAA1099Volume>
    <Cs4231Volume>0</Cs4231Volume>
    <Es5503Volume>0</Es5503Volume>
    <Es5505Volume>0</Es5505Volume>
    <Msm5205Volume>0</Msm5205Volume>
-   <Msm5232Volume>11</Msm5232Volume>
+   <Msm5232Volume>-1</Msm5232Volume>
    <K005289Volume>20</K005289Volume>
-   <VRC6SoundVolume>-23</VRC6SoundVolume>
-   <N163SoundVolume>-7</N163SoundVolume>
-   <MMC5SoundVolume>-15</MMC5SoundVolume>
-   <SID6581SoundVolume>-19</SID6581SoundVolume>
-   <SID8580SoundVolume>-26</SID8580SoundVolume>
-   <SDSPSoundVolume>17</SDSPSoundVolume>
-   <PaulaSoundVolume>17</PaulaSoundVolume>
-   <ESFMSoundVolume>16</ESFMSoundVolume>
-   <VERASoundVolume>14</VERASoundVolume>
-   <SoundUnitSoundVolume>3</SoundUnitSoundVolume>
-   <VsuVolume>-12</VsuVolume>
+   <VRC6SoundVolume>-41</VRC6SoundVolume>
+   <N163SoundVolume>-24</N163SoundVolume>
+   <MMC5SoundVolume>-33</MMC5SoundVolume>
+   <SID6581SoundVolume>-35</SID6581SoundVolume>
+   <SID8580SoundVolume>-42</SID8580SoundVolume>
+   <SDSPSoundVolume>-1</SDSPSoundVolume>
+   <PaulaSoundVolume>-1</PaulaSoundVolume>
+   <ESFMSoundVolume>0</ESFMSoundVolume>
+   <VERASoundVolume>-3</VERASoundVolume>
+   <SoundUnitSoundVolume>-13</SoundUnitSoundVolume>
+   <FurDirectSoundVolume>-1</FurDirectSoundVolume>
+   <VsuVolume>-6</VsuVolume>
    <GigatronVolume>0</GigatronVolume>
-   <PokeyVolume>-21</PokeyVolume>
+   <PokeyVolume>-15</PokeyVolume>
    <Upd7759Volume>0</Upd7759Volume>
-   <WSwanVolume>-32</WSwanVolume>
-   <X1_010Volume>4</X1_010Volume>
+   <WSwanVolume>-26</WSwanVolume>
+   <X1_010Volume>10</X1_010Volume>
    <PCM8Volume>0</PCM8Volume>
    <MPCMVolume>0</MPCMVolume>
    <P86Volume>0</P86Volume>

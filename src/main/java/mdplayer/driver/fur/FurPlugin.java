@@ -19,6 +19,8 @@ import mdplayer.driver.vgm.VgmDriver;
 import mdplayer.lib.fur.DivEngine;
 import mdplayer.lib.fur.DivSong;
 import mdplayer.lib.fur.FurLoader;
+import mdplayer.instruments.FurDirectSoundInst;
+import mdplayer.lib.fur.DirectRenderer;
 import mdplayer.lib.fur.VgmExport;
 import mdplayer.lib.fur.platform.Platforms;
 
@@ -70,13 +72,24 @@ public class FurPlugin extends VGMPlugin implements Compilable, HasSongNo {
         }
         try {
             long t = System.currentTimeMillis();
-            song = FurLoader.load(dataBuf);
+            byte[] module = dataBuf;
+            song = FurLoader.load(module);
             DivEngine engine = new DivEngine();
             engine.load(song, Common.VGMProcSampleRate, Platforms.factory());
             engine.changeSong(Math.clamp(songNo, 0, song.subsong.size() - 1));
             export = VgmExport.export(engine);
             engine.quit();
             dataBuf = export.vgm;
+            // the systems the VGM leaves out play by the engine itself, on a song of their own
+            int sub = Math.clamp(songNo, 0, song.subsong.size() - 1);
+            boolean[] direct = export.direct;
+            FurDirectSoundInst.setSource(!DirectRenderer.any(direct) ? null : new FurDirectSoundInst.Source(() -> {
+                try {
+                    return new DirectRenderer(FurLoader.load(module), sub, direct);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }, export.timeline.size(), export.timeline.loopTick, export.volumeGain));
             if (!export.unsupported.isEmpty()) {
                 logger.log(Level.WARNING, "fur: systems not played: " + export.unsupported);
             }

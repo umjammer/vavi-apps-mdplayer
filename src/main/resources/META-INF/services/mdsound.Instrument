@@ -9,3 +9,4 @@ mdplayer.instruments.PaulaSoundInst
 mdplayer.instruments.EsfmSoundInst
 mdplayer.instruments.VeraSoundInst
 mdplayer.instruments.SoundUnitSoundInst
+mdplayer.instruments.FurDirectSoundInst

@@ -127,6 +127,75 @@ public abstract class DivDispatch {
         return 1.0f;
     }
 
+    /**
+     * the writes of a dispatch with its own chip, waiting for {@link #acquire} (furnace's FixedQueue:
+     * a push to a full queue is dropped, which bounds it where nothing acquires, as in an export)
+     */
+    protected static final class WriteQueue {
+        private final int[] addr, val;
+        private int head, size;
+
+        public WriteQueue(int capacity) {
+            addr = new int[capacity];
+            val = new int[capacity];
+        }
+
+        public void push(int a, int v) {
+            if (size == addr.length) return;
+            int i = (head + size) % addr.length;
+            addr[i] = a;
+            val[i] = v;
+            size++;
+        }
+
+        public boolean isEmpty() {
+            return size == 0;
+        }
+
+        /** @return the address of the first write, then {@link #val()} its value, then {@link #pop()} */
+        public int addr() {
+            return addr[head];
+        }
+
+        public int val() {
+            return val[head];
+        }
+
+        public void pop() {
+            head = (head + 1) % addr.length;
+            size--;
+        }
+
+        public void clear() {
+            head = size = 0;
+        }
+    }
+
+    /** furnace's rWrite of a dispatch with its own chip: queued for {@link #acquire}, dumped if asked */
+    protected void qWrite(WriteQueue q, int addr, int value) {
+        if (!skipRegisterWrites) {
+            q.push(addr, value);
+            if (dumpWrites) regWrites.add(new RegWrite(addr, value));
+        }
+    }
+
+    /**
+     * whether this dispatch carries its own emulator ({@link #acquire}): such a system plays by
+     * {@link DirectRenderer}, without VGM
+     */
+    public boolean hasAcquire() {
+        return false;
+    }
+
+    /**
+     * renders {@code len} samples at {@link #rate} (furnace's acquire()), the chip state having
+     * every write the dispatch made so far.
+     *
+     * @param buf one array per output ({@link #getOutputCount}), {@code len} long at least
+     */
+    public void acquire(short[][] buf, int len) {
+    }
+
     public boolean getWantPreNote() {
         return false;
     }

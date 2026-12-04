@@ -174,6 +174,13 @@ public class VgmExport {
         public long totalSamples, loopSamples;
         /** systems that were not exported */
         public final List<DivSystem> unsupported = new ArrayList<>();
+        /** by system index, those that play by {@link DirectRenderer} */
+        public boolean[] direct = new boolean[0];
+        /**
+         * the gain the header's volume modifier asks the player for (as {@code Vgm#getVolumeGain}): it is
+         * the exported chips' average volume, which the direct systems, mixing their own, must not get
+         */
+        public double volumeGain = 1;
     }
 
     /** a growable little endian writer (SafeWriter) */
@@ -334,7 +341,7 @@ public class VgmExport {
             DivSysDef def = DivSysDef.get(sys);
             if (d instanceof DivEngine.DummyDispatch || def == null
                     || ((def.vgmVersion == 0 || def.vgmVersion > version) && !EXTENDED.contains(sys))) {
-                result.unsupported.add(sys);
+                if (!d.hasAcquire()) result.unsupported.add(sys);
                 continue;
             }
             float vol = song.systemVol[i];
@@ -888,10 +895,19 @@ public class VgmExport {
             }
             if (willExport[i]) {
                 d.toggleRegisterDump(true);
-            } else if (!result.unsupported.contains(sys)) {
+            } else if (!d.hasAcquire() && !result.unsupported.contains(sys)) {
                 result.unsupported.add(sys);
             }
         }
+        // what the VGM leaves out, played by the engine itself
+        result.direct = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            result.direct[i] = !willExport[i] && e.dispatches[i].hasAcquire();
+        }
+        if (DirectRenderer.any(result.direct)) {
+            extClock[VgmExt.FUR_DIRECT] = DirectRenderer.RATE;
+        }
+        boolean hasDirect = DirectRenderer.any(result.direct);
 
         // header
         w.write("Vgm ".getBytes(StandardCharsets.US_ASCII), 0, 4);
@@ -933,6 +949,8 @@ public class VgmExport {
         double abnormalVol = song.masterVol * (double) chipVolSum[0] / (256.0 * Math.max(1, chipAccounting[0]));
         int calcVolume = (int) (32.0 * (Math.log(abnormalVol) / Math.log(2.0)));
         calcVolume = Math.clamp(calcVolume, -63, 192);
+        if (chipAccounting[0] == 0) calcVolume = 0; // only direct systems: log(0) would be -63
+        result.volumeGain = Math.pow(2.0, (calcVolume == -63 ? -64 : calcVolume) / 32.0);
         w.writeC(calcVolume & 0xff);
         w.writeC(0); // reserved
         w.writeC(0); // loop count
@@ -1247,6 +1265,16 @@ public class VgmExport {
                 }
             }
             timeline.add(tickCount, e);
+            if (hasDirect) {
+                // the tick the direct systems are to render
+                int t = timeline.size() - 1;
+                for (int b = 0; b < 3; b++) {
+                    w.writeC(VgmExt.CMD);
+                    w.writeC(VgmExt.FUR_DIRECT);
+                    w.writeS_BE(VgmExt.FUR_DIRECT_TICK + b);
+                    w.writeC((t >> (b * 8)) & 0xff);
+                }
+            }
 
             int totalWait = e.cycles;
             int writeNum = 0;

@@ -20,17 +20,18 @@ import mdplayer.lib.vgm.VgmExt;
  */
 public abstract class ExtSoundChip extends BaseChip {
 
-    private static final Map<Integer, Class<? extends ExtSoundChip>> TYPES = Map.of(
-            VgmExt.VRC6, Vrc6SoundChip.class,
-            VgmExt.N163, N163SoundChip.class,
-            VgmExt.MMC5, Mmc5SoundChip.class,
-            VgmExt.SID_6581, Sid6581SoundChip.class,
-            VgmExt.SID_8580, Sid8580SoundChip.class,
-            VgmExt.SNES, SpcSoundChip.class,
-            VgmExt.AMIGA, PaulaSoundChip.class,
-            VgmExt.ESFM, EsfmSoundChip.class,
-            VgmExt.VERA, VeraSoundChip.class,
-            VgmExt.SOUND_UNIT, SoundUnitSoundChip.class
+    private static final Map<Integer, Class<? extends ExtSoundChip>> TYPES = Map.ofEntries(
+            Map.entry(VgmExt.VRC6, Vrc6SoundChip.class),
+            Map.entry(VgmExt.N163, N163SoundChip.class),
+            Map.entry(VgmExt.MMC5, Mmc5SoundChip.class),
+            Map.entry(VgmExt.SID_6581, Sid6581SoundChip.class),
+            Map.entry(VgmExt.SID_8580, Sid8580SoundChip.class),
+            Map.entry(VgmExt.SNES, SpcSoundChip.class),
+            Map.entry(VgmExt.AMIGA, PaulaSoundChip.class),
+            Map.entry(VgmExt.ESFM, EsfmSoundChip.class),
+            Map.entry(VgmExt.VERA, VeraSoundChip.class),
+            Map.entry(VgmExt.SOUND_UNIT, SoundUnitSoundChip.class),
+            Map.entry(VgmExt.FUR_DIRECT, FurDirectSoundChip.class)
     );
 
     /** @return the chip of one of {@link VgmExt}'s types, null when mdplayer has none */

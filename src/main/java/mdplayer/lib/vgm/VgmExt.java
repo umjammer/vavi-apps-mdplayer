@@ -104,6 +104,16 @@ public final class VgmExt {
     /** see {@link #SOUND_UNIT}: bit 0 64 KiB of sample memory (else 8), bit 1 PDM; resets the registers */
     public static final int SU_CONFIG = 0x100;
 
+    /**
+     * furnace's systems that play without VGM ({@code mdplayer.lib.fur.DirectRenderer}): the player
+     * runs the engine itself, alongside the VGM. clock 44100. a tick's start is marked by the writes
+     * {@link #FUR_DIRECT_TICK} + 0, 1, 2: the tick's index, low byte first, taken by the last
+     */
+    public static final int FUR_DIRECT = 11;
+
+    /** see {@link #FUR_DIRECT} */
+    public static final int FUR_DIRECT_TICK = 0;
+
     /** the most chip ram an Amiga has */
     public static final int AMIGA_RAM_SIZE = 1 << 21;
 
@@ -120,6 +130,7 @@ public final class VgmExt {
             case ESFM -> "ESFM";
             case VERA -> "VERA";
             case SOUND_UNIT -> "SoundUnit";
+            case FUR_DIRECT -> "Furnace";
             default -> "EXT" + type;
         };
     }

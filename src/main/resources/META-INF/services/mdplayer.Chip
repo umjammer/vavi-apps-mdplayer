@@ -71,3 +71,4 @@ mdplayer.chips.PaulaSoundChip
 mdplayer.chips.EsfmSoundChip
 mdplayer.chips.VeraSoundChip
 mdplayer.chips.SoundUnitSoundChip
+mdplayer.chips.FurDirectSoundChip

@@ -50,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class FurDriverTest {
 
-    static final Path DIR = Path.of(System.getProperty("user.home"), "Public/np2/fur");
+    static final Path DIR = Path.of(System.getProperty("user.home"), "Public/np2/fur/test");
 
     static boolean samplesExist() {
         return Files.isDirectory(DIR);
