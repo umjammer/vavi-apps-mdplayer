@@ -45,7 +45,7 @@ public class VgmExport {
      */
     static final java.util.Set<DivSystem> EXTENDED = java.util.EnumSet.of(DivSystem.BUBSYS_WSG, DivSystem.MSM5232,
             DivSystem.VRC6, DivSystem.N163, DivSystem.MMC5, DivSystem.C64_6581, DivSystem.C64_8580, DivSystem.SNES,
-            DivSystem.AMIGA, DivSystem.ESFM);
+            DivSystem.AMIGA, DivSystem.ESFM, DivSystem.VERA);
 
     /** @return the {@link VgmExt} type mdplayer plays a system as, 0 for none */
     static int extTypeOf(DivSystem sys) {
@@ -58,6 +58,7 @@ public class VgmExport {
             case SNES -> VgmExt.SNES;
             case AMIGA -> VgmExt.AMIGA;
             case ESFM -> VgmExt.ESFM;
+            case VERA -> VgmExt.VERA;
             default -> 0;
         };
     }
@@ -622,9 +623,9 @@ public class VgmExport {
                         writeES5506[0] = d;
                     }
                     break;
-                case VRC6, N163, MMC5, C64_6581, C64_8580, SNES, AMIGA, ESFM: {
+                case VRC6, N163, MMC5, C64_6581, C64_8580, SNES, AMIGA, ESFM, VERA: {
                     int t = extTypeOf(sys);
-                    boolean hasRam = sys == DivSystem.SNES || sys == DivSystem.AMIGA;
+                    boolean hasRam = sys == DivSystem.SNES || sys == DivSystem.AMIGA || sys == DivSystem.VERA;
                     if (extClock[t] == 0) {
                         extClock[t] = d.chipClock;
                         willExport[i] = true;
@@ -1081,6 +1082,11 @@ public class VgmExport {
             if (x != null) {
                 // chip ram: the waves, the silent word at $400, the samples
                 extRamBlock(VgmExt.AMIGA, i == 1, 0, x.getSampleMem(0), 0, Math.max(x.getSampleMemUsage(0), 1026));
+            }
+            x = extRam[VgmExt.VERA][i];
+            if (x != null && x.getSampleMemUsage(0) > 0) {
+                // the samples the chip feeds its fifo from
+                extRamBlock(VgmExt.VERA, i == 1, 0, x.getSampleMem(0), 0, x.getSampleMemUsage(0));
             }
         }
         for (int i = 0; i < 2; i++) {
@@ -1717,7 +1723,7 @@ public class VgmExport {
                 w.writeS_BE(addr & 0xfffe);
                 w.writeC(val & 0xff);
                 break;
-            case VRC6, N163, MMC5, C64_6581, C64_8580, ESFM:
+            case VRC6, N163, MMC5, C64_6581, C64_8580, ESFM, VERA:
                 w.writeC(VgmExt.CMD);
                 w.writeC((isSecond ? 0x80 : 0) | extTypeOf(sys));
                 w.writeS_BE(addr & 0xffff);

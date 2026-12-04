@@ -71,6 +71,29 @@ public final class VgmExt {
     /** see {@link #ESFM} */
     public static final int ESFM_REVISION = 0x800;
 
+    /**
+     * Commander X16 VERA, its PSG and PCM: the registers 0x00..0x3f (PSG), 0x40 AUDIO_CTRL, 0x41
+     * AUDIO_RATE, 0x42 AUDIO_DATA, clock 25 MHz (a sample is clock / 512). the samples by data block.
+     * furnace keeps the FIFO fed itself, so does the chip, with the pseudo registers:
+     * {@link #VERA_CHIP_TYPE}, {@link #VERA_FEED_PAN}, {@link #VERA_FEED_POS},
+     * {@link #VERA_FEED_SAMPLE}, {@link #VERA_FEED_CTRL}
+     */
+    public static final int VERA = 9;
+
+    /** see {@link #VERA}: the PSG's revision, 0..3 (furnace's chip type) */
+    public static final int VERA_CHIP_TYPE = 0x100;
+    /** see {@link #VERA}: the feed's pan, bit 0 left, bit 1 right */
+    public static final int VERA_FEED_PAN = 0x101;
+    /** see {@link #VERA}: 3 bytes, low first, the frame the feed reads next, set by the last */
+    public static final int VERA_FEED_POS = 0x104;
+    /**
+     * see {@link #VERA}: 16 bytes, each a 32 bit little endian value: the sample's ram address, its
+     * frames, its loop start and loop end, taken by {@link #VERA_FEED_CTRL}
+     */
+    public static final int VERA_FEED_SAMPLE = 0x108;
+    /** see {@link #VERA}: bit 0 16 bit, bit 1 loops, starting the feed; bit 7 stops it */
+    public static final int VERA_FEED_CTRL = 0x118;
+
     /** the most chip ram an Amiga has */
     public static final int AMIGA_RAM_SIZE = 1 << 21;
 
@@ -85,6 +108,7 @@ public final class VgmExt {
             case SNES -> "S-DSP";
             case AMIGA -> "Paula";
             case ESFM -> "ESFM";
+            case VERA -> "VERA";
             default -> "EXT" + type;
         };
     }
