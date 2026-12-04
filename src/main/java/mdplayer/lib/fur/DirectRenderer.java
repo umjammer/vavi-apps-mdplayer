@@ -35,8 +35,16 @@ public class DirectRenderer {
     private final DivSong song;
     /** the dispatches rendered here, by system index (null: not here) */
     private final DivDispatch[] direct;
-    /** per direct system: the chip samples owed, the output buffers, the high pass state */
-    private final double[] owed;
+    /** furnace's wav export renders in buffers of this many samples, and a tick is cut at their ends */
+    private static final int EXPORT_BUFSIZE = 2048;
+    /** blip_buf's time unit (the 64 bit build: pre_shift 32 + 20) */
+    private static final int TIME_BITS = 52;
+    /** per direct system: blip_buf's resampling factor and offset (unsigned fixed point), samples left over */
+    private final long[] factor, offset;
+    private final int[] avail;
+    /** output samples so far, for the export buffer ends */
+    private long pos;
+    /** the output buffers, the high pass state */
     private short[][][] chipBuf;
     private final float[][] hp;
     private int ticks;
@@ -52,13 +60,20 @@ public class DirectRenderer {
         e.load(song, RATE, Platforms.factory());
         e.changeSong(subSong);
         direct = new DivDispatch[song.systemLen];
-        owed = new double[song.systemLen];
+        factor = new long[song.systemLen];
+        offset = new long[song.systemLen];
+        avail = new int[song.systemLen];
         chipBuf = new short[song.systemLen][][];
         hp = new float[song.systemLen][2];
         for (int i = 0; i < song.systemLen; i++) {
             if (isDirect[i] && e.dispatches[i].hasAcquire()) {
                 direct[i] = e.dispatches[i];
                 chipBuf[i] = new short[Math.max(1, direct[i].getOutputCount())][1024];
+                // blip_set_rates(): the factor rounded up
+                double f = (double) (1L << TIME_BITS) * RATE / direct[i].rate;
+                factor[i] = (long) f;
+                if (factor[i] < f) factor[i]++;
+                offset[i] = factor[i] / 2; // blip_clear()
             }
         }
         e.play();
@@ -92,9 +107,7 @@ public class DirectRenderer {
         for (int i = 0; i < direct.length; i++) {
             DivDispatch d = direct[i];
             if (d == null) continue;
-            owed[i] += cycles * (double) d.rate / RATE;
-            int n = (int) owed[i];
-            owed[i] -= n;
+            int n = chipSamples(i, cycles);
             int outs = chipBuf[i].length;
             if (chipBuf[i][0].length < n) {
                 chipBuf[i] = new short[outs][n + 256];
@@ -128,7 +141,41 @@ public class DirectRenderer {
                 }
             }
         }
+        pos += cycles;
         return cycles;
+    }
+
+    /**
+     * how many chip samples furnace renders for a tick of {@code cycles} output samples: per piece of the
+     * tick within an export buffer, what blip_buf has left over first, then blip_clocks_needed() more,
+     * whose output past the piece is left over for the next. a plain rate ratio would put register writes
+     * a chip sample off now and then, which phase sensitive chips (a noise LFSR, hard sync) carry on.
+     */
+    private int chipSamples(int i, int cycles) {
+        int n = 0;
+        long p = pos;
+        int left = cycles;
+        while (left > 0) {
+            int c = (int) Math.min(left, EXPORT_BUFSIZE - p % EXPORT_BUFSIZE);
+            p += c;
+            left -= c;
+            if (avail[i] >= c) {
+                avail[i] -= c;
+                continue;
+            }
+            c -= avail[i];
+            avail[i] = 0;
+            // blip_clocks_needed()
+            long needed = (long) c << TIME_BITS;
+            int total = Long.compareUnsigned(needed, offset[i]) < 0 ? 0 :
+                    (int) Long.divideUnsigned(needed - offset[i] + factor[i] - 1, factor[i]);
+            // blip_end_frame(), then the piece is read
+            long off = total * factor[i] + offset[i];
+            avail[i] += (int) (off >>> TIME_BITS) - c;
+            offset[i] = off & ((1L << TIME_BITS) - 1);
+            n += total;
+        }
+        return n;
     }
 
     /** per direct system and stereo side: the chip outputs the patchbay connects there */

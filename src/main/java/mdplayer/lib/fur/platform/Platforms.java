@@ -125,6 +125,7 @@ public final class Platforms {
         platforms.put(DivSystem.GBA_MINMOD, PlatformGBAMinMod::new);
         platforms.put(DivSystem.GBA_DMA, PlatformGBADMA::new);
         platforms.put(DivSystem.SID2, PlatformSID2::new);
+        platforms.put(DivSystem.SID3, PlatformSID3::new);
         platforms.put(DivSystem.DAVE, PlatformDave::new);
         platforms.put(DivSystem.K007232, PlatformK007232::new);
         platforms.put(DivSystem.POWERNOISE, PlatformPowerNoise::new);
