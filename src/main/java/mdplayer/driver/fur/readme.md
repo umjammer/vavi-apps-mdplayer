@@ -17,7 +17,7 @@ into `mdplayer.lib.fur`.
 
 ## systems
 
-played (48), each checked against a furnace render, see below
+played (49), each checked against a furnace render, see below
 
 | family   | systems                                                                         |
 |----------|---------------------------------------------------------------------------------|
@@ -27,7 +27,7 @@ played (48), each checked against a furnace render, see below
 | wave     | Game Boy, PC Engine, NES, FDS, SCC, SCC+, WonderSwan, Virtual Boy               |
 | wave (ext) | VRC6, N163, MMC5, Bubble System (K005289)                                     |
 | PCM      | SegaPCM, RF5C68, MSM6258, MSM6295, GA20, K053260, X1-010, C140, C219, YMZ280B, MultiPCM, QSound |
-| PCM (ext) | SNES (S-DSP)                                                                   |
+| PCM (ext) | SNES (S-DSP), Amiga (Paula)                                                   |
 
 (ext): not in the VGM spec, see "VGM extension"
 
@@ -37,7 +37,7 @@ ported, not played
 * ES5506: furnace disables its VGM ("removed from VGM due to faulty implementation"), libvgm's `es5506.c`
   is an empty stub and mdsound has only the ES5505; the port is unvalidated
 
-not played (no VGM form, no emulator here): Amiga, Lynx, TIA, SID2, SID3, GBA, NDS, PET, VIC-20, TED,
+not played (no VGM form, no emulator here): Lynx, TIA, SID2, SID3, GBA, NDS, PET, VIC-20, TED,
 PV-1000, Dave, ESFM, PCM DAC, K007232, Namco WSG/C15/C30, µPD1771C, PC Speaker, Pokémon Mini, Pong,
 PowerNoise, SM8521, Supervision, VERA, YMU759, ZX beeper, Sound Unit, Bifurcator, 5E01, Dummy
 
@@ -50,7 +50,7 @@ mdplayer reads; other players skip the unknown command and data block and play t
   volume table: `u8 count`, then per chip `u8 type, u32 clock` (bit 30: a second chip)
 * write: `E2 tt aa aa dd`, type `tt` (bit 7: second chip), a 16-bit big-endian address, the data
 * ram: data block type `0xDF`, `u8 type, u32 start, data`
-* types: 1 VRC6, 2 N163, 3 MMC5, 4 SID 6581, 5 SID 8580, 6 SNES
+* types: 1 VRC6, 2 N163, 3 MMC5, 4 SID 6581, 5 SID 8580, 6 SNES, 7 Amiga
 
 addresses are the chip's own: the cartridge's for VRC6 (0x9000..), N163 (0x4800/0xf800) and MMC5
 (0x5000..), the SID's 0..0x18. the SNES writes `(delay << 8) | register`: furnace lets one DSP write
@@ -58,8 +58,23 @@ through per DSP sample and holds a key off a few samples before the key on after
 `SpcSoundInst` replays that queue the same way; the sample directory, wavetables and BRR samples are its
 64 KiB of ram, the whole image sent once at the start, then only the bytes that change
 
+the Amiga writes the custom registers (`$DFF000 + reg`); their values are 16 bit, so each goes as two
+writes, the high byte to the odd address, then the low byte to the even one, which writes the
+register. chip ram (waves, the silent word at $400, the samples) goes as data blocks. furnace's own
+Paula takes a sample's start when DMA goes on, and its dispatch writes the loop's location right
+after; a real Paula loads its pointer from AUDxLC only at the channel's first DMA slot, a line later,
+and would start at the loop. so the loop goes to pseudo registers ($310 + x * 16), and
+`PaulaSoundInst` writes them to AUDxLC/AUDxLEN when Paula has loaded the pointer, as a replayer does
+from the audio interrupt. it also replays furnace's write queue: one write a colour clock, and
+6144 colour clocks of nothing after DMA goes off. pseudo registers $300/$302/$304 carry the LED filter,
+the model and the stereo separation, and the output is furnace's: its stereo mix and two-pole filter
+
 the emulators: nsfplay's VRC6, N163 and MMC5 from mdsound (`NpSoundInst`), reSID from the SID driver
-(`SidSoundInst`), libgme's `SpcDsp` from vavi-sound-emu (`SpcSoundInst`)
+(`SidSoundInst`), libgme's `SpcDsp` from vavi-sound-emu (`SpcSoundInst`), and Paula from
+[AmiJa](https://github.com/zolfrik/amija-amiga-emulator) (`lib/amiga`, `PaulaSoundInst`). AmiJa is not
+on maven, so its `Paula` (the audio channels' state machine unchanged, the disk, UART, pots and CPU
+interrupts cut) and `BlepMixer` are copied in, GPL-3.0-or-later; `AmigaAudio` stands in for Agnus:
+the DMAL loads at CCK 0, the audio slots at CCK 13, 15, 17, 19 of a 227 CCK line
 
 two systems use drafts libvgm already reads instead: Bubble System as a K005289 (header 0xEC, command
 `0x42`, the waves as prom block `0xC3`), MSM5232 (header 0xF4, command `0x43`); the local libvgm build
@@ -77,7 +92,8 @@ per system, with furnace's own WAV renders as the reference
   MMC5 259/259 windows in pitch, envelope 0.99; VRC6 253/253, 0.60 (the attack transients differ, the
   notes line up); N163 follows the run (furnace's own render shows subharmonics of its channel
   multiplexing), 0.999; Bubble System 0.9994; MSM5232 within 1%; SID 6581 37/37 and 8580 39/39 notes;
-  SNES 259/259, 0.9996
+  SNES 259/259, 0.9996; Amiga 259/262 (the 3 are note onsets), 0.9973. Amiga's wavetable mode is
+  not checked: the chip run plays a sample
 * `FurDriverTest#play` plays each through mdplayer itself: sound, fmdsp channels and key-ons
   (`-Dfur.files=a.fur,b.fur`)
 
@@ -116,6 +132,9 @@ java ... mdplayer.tool.VolumeBalanceCalibrator --only FUR --target-dbfs -21.8 --
   (pitch 259/259, envelope 0.985). Its tables are moved to make silence 0, as furnace's output is
 * effects that live in furnace's `acquire()` (AY DAC, timer FX, ...) are not in a VGM, in furnace either;
   so the VRC6 pulses' and MMC5's PCM modes and the SID's PCM channel stay silent
+* Amiga: Paula holds its last sample when a channel stops; `PaulaSoundInst` takes the DC off (10 Hz)
+  as furnace's output has none, and furnace's interrupt handler is not dumped: it only turns off a
+  sample that does not loop, which then loops the silent word at $400 instead
 * SID: reSID loses a gate write that lands on the cycle its ADSR counter steps (the hardware's delay
   bug), and the note starts one counter wrap (~30 ms) late. furnace writes on other cycles and never hits
   it; `SidSoundInst` clocks one cycle first when the step is pending (`Sid.envelopeStepPending`)

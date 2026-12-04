@@ -49,6 +49,7 @@ public final class Platforms {
         platforms.put(DivSystem.N163, PlatformN163::new);
         platforms.put(DivSystem.MMC5, PlatformMMC5::new);
         platforms.put(DivSystem.SNES, PlatformSNES::new);
+        platforms.put(DivSystem.AMIGA, PlatformAmiga::new);
         platforms.put(DivSystem.C64_6581, () -> {
             PlatformC64 d = new PlatformC64();
             d.setChipModel(true);

@@ -5,3 +5,4 @@ mdplayer.instruments.Mmc5SoundInst
 mdplayer.instruments.SidSoundInst$Mos6581
 mdplayer.instruments.SidSoundInst$Mos8580
 mdplayer.instruments.SpcSoundInst
+mdplayer.instruments.PaulaSoundInst

@@ -50,6 +50,19 @@ public final class VgmExt {
     public static final int SID_8580 = 5;
     /** Sony S-DSP: the registers 0x00..0x7f, its 64 KiB ram by data block */
     public static final int SNES = 6;
+    /**
+     * Commodore Amiga, Paula: the custom registers {@code $DFF000 + reg} (AUDx, DMACON, ADKCON,
+     * INTREQ), 16 bit each, sent as two writes, the high byte to the odd address first, then the low
+     * byte to the even one, which writes the register. the chip ram by data block. clock is the
+     * colour clock (3.58 MHz NTSC, 3.55 MHz PAL). above the registers, pseudo registers:
+     * $300 the LED filter (bit 0), $302 the model (0 A500, 1 A1200), $304 the stereo separation
+     * (0..127), $310 + x * 16 + 0, 2, 4 the location (high, low) and length of channel x's next
+     * block, written to AUDxLC/AUDxLEN once the channel has loaded its pointer
+     */
+    public static final int AMIGA = 7;
+
+    /** the most chip ram an Amiga has */
+    public static final int AMIGA_RAM_SIZE = 1 << 21;
 
     /** a name for the used chips list */
     public static String nameOf(int type) {
@@ -60,6 +73,7 @@ public final class VgmExt {
             case SID_6581 -> "SID6581";
             case SID_8580 -> "SID8580";
             case SNES -> "S-DSP";
+            case AMIGA -> "Paula";
             default -> "EXT" + type;
         };
     }

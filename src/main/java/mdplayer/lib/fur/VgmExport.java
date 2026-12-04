@@ -44,7 +44,8 @@ public class VgmExport {
      * and the MSM5232 in libvgm's draft (header 0xEC / 0xF4, commands 0x42 / 0x43)
      */
     static final java.util.Set<DivSystem> EXTENDED = java.util.EnumSet.of(DivSystem.BUBSYS_WSG, DivSystem.MSM5232,
-            DivSystem.VRC6, DivSystem.N163, DivSystem.MMC5, DivSystem.C64_6581, DivSystem.C64_8580, DivSystem.SNES);
+            DivSystem.VRC6, DivSystem.N163, DivSystem.MMC5, DivSystem.C64_6581, DivSystem.C64_8580, DivSystem.SNES,
+            DivSystem.AMIGA);
 
     /** @return the {@link VgmExt} type mdplayer plays a system as, 0 for none */
     static int extTypeOf(DivSystem sys) {
@@ -55,12 +56,13 @@ public class VgmExport {
             case C64_6581 -> VgmExt.SID_6581;
             case C64_8580 -> VgmExt.SID_8580;
             case SNES -> VgmExt.SNES;
+            case AMIGA -> VgmExt.AMIGA;
             default -> 0;
         };
     }
 
     /** the dispatches whose ram goes out as a {@link VgmExt#DATA_BLOCK}, by chip */
-    private final DivDispatch[] extRam = new DivDispatch[2];
+    private final DivDispatch[][] extRam = new DivDispatch[16][2];
 
     /** ram bytes written one by one, sent as one block when they stop following each other */
     private final java.io.ByteArrayOutputStream extRamPending = new java.io.ByteArrayOutputStream();
@@ -619,17 +621,18 @@ public class VgmExport {
                         writeES5506[0] = d;
                     }
                     break;
-                case VRC6, N163, MMC5, C64_6581, C64_8580, SNES: {
+                case VRC6, N163, MMC5, C64_6581, C64_8580, SNES, AMIGA: {
                     int t = extTypeOf(sys);
+                    boolean hasRam = sys == DivSystem.SNES || sys == DivSystem.AMIGA;
                     if (extClock[t] == 0) {
                         extClock[t] = d.chipClock;
                         willExport[i] = true;
-                        if (sys == DivSystem.SNES) extRam[0] = d;
+                        if (hasRam) extRam[t][0] = d;
                     } else if ((extClock[t] & 0x40000000) == 0) {
                         isSecond[i] = true;
                         willExport[i] = true;
                         extClock[t] |= 0x40000000;
-                        if (sys == DivSystem.SNES) extRam[1] = d;
+                        if (hasRam) extRam[t][1] = d;
                     }
                     break;
                 }
@@ -1067,11 +1070,16 @@ public class VgmExport {
             romBlock(writeMultiPCM[i], 0, 0x89, i);
         }
         for (int i = 0; i < 2; i++) {
-            DivDispatch x = extRam[i];
+            DivDispatch x = extRam[VgmExt.SNES][i];
             if (x != null) {
                 // the whole ram the dispatch rendered: the sample directory and the BRR samples
                 int usage = Math.max(x.getSampleMemUsage(0), 0x400 + 8 * 4 + 8 * 9 * 16);
                 extRamBlock(VgmExt.SNES, i == 1, 0, x.getSampleMem(0), 0, usage);
+            }
+            x = extRam[VgmExt.AMIGA][i];
+            if (x != null) {
+                // chip ram: the waves, the silent word at $400, the samples
+                extRamBlock(VgmExt.AMIGA, i == 1, 0, x.getSampleMem(0), 0, Math.max(x.getSampleMemUsage(0), 1026));
             }
         }
         for (int i = 0; i < 2; i++) {
@@ -1690,6 +1698,22 @@ public class VgmExport {
                 w.writeC(VgmExt.CMD);
                 w.writeC((isSecond ? 0x80 : 0) | VgmExt.SNES);
                 w.writeS_BE(addr & 0xffff); // the delay after it, the register
+                w.writeC(val & 0xff);
+                break;
+            case AMIGA:
+                if ((addr & mdplayer.lib.fur.platform.PlatformAmiga.RAM) != 0) {
+                    extRamByte(VgmExt.AMIGA, isSecond, addr & (VgmExt.AMIGA_RAM_SIZE - 1), val);
+                    break;
+                }
+                flushExtRam();
+                // a 16 bit register: the high byte to the odd address, then the low byte to the even one
+                w.writeC(VgmExt.CMD);
+                w.writeC((isSecond ? 0x80 : 0) | VgmExt.AMIGA);
+                w.writeS_BE((addr & 0xfffe) | 1);
+                w.writeC((val >> 8) & 0xff);
+                w.writeC(VgmExt.CMD);
+                w.writeC((isSecond ? 0x80 : 0) | VgmExt.AMIGA);
+                w.writeS_BE(addr & 0xfffe);
                 w.writeC(val & 0xff);
                 break;
             case VRC6, N163, MMC5, C64_6581, C64_8580:

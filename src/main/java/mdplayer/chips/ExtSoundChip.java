@@ -26,7 +26,8 @@ public abstract class ExtSoundChip extends BaseChip {
             VgmExt.MMC5, Mmc5SoundChip.class,
             VgmExt.SID_6581, Sid6581SoundChip.class,
             VgmExt.SID_8580, Sid8580SoundChip.class,
-            VgmExt.SNES, SpcSoundChip.class
+            VgmExt.SNES, SpcSoundChip.class,
+            VgmExt.AMIGA, PaulaSoundChip.class
     );
 
     /** @return the chip of one of {@link VgmExt}'s types, null when mdplayer has none */

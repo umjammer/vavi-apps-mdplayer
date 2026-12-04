@@ -2207,6 +2207,7 @@ public class Setting implements Serializable, Cloneable {
             new VolEntry("SID6581SoundVolume", mdplayer.chips.Sid6581SoundChip.class, MAIN),
             new VolEntry("SID8580SoundVolume", mdplayer.chips.Sid8580SoundChip.class, MAIN),
             new VolEntry("SDSPSoundVolume", mdplayer.chips.SpcSoundChip.class, MAIN),
+            new VolEntry("PaulaSoundVolume", mdplayer.chips.PaulaSoundChip.class, MAIN),
             new VolEntry("VsuVolume", mdplayer.chips.VsuChip.class, MAIN),
             new VolEntry("GigatronVolume", mdplayer.chips.GigatronChip.class, MAIN),
             new VolEntry("PokeyVolume", mdplayer.chips.PokeyChip.class, MAIN),
