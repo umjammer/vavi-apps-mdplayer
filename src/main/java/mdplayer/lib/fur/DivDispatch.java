@@ -196,6 +196,34 @@ public abstract class DivDispatch {
     public void acquire(short[][] buf, int len) {
     }
 
+    /**
+     * whether this system plays by its own chip ({@link #acquire}) even where the VGM has a form for it: the
+     * VGM players' emulation of the chip differs from furnace's
+     */
+    public boolean preferDirect() {
+        return false;
+    }
+
+    /** where {@link #acquireDirect} puts a chip's output: a change of an output's level at a chip clock */
+    public interface DeltaSink {
+        void delta(int out, int time, int delta);
+    }
+
+    /**
+     * whether this dispatch renders by {@link #acquireDirect} instead of {@link #acquire} (furnace's
+     * hasAcquireDirect(): the chip writes its level changes to blip_buf at the clock they happen)
+     */
+    public boolean hasAcquireDirect() {
+        return false;
+    }
+
+    /**
+     * renders {@code len} chip clocks (at {@link #rate}) as level changes (furnace's acquireDirect()).
+     * a level is the sum of its deltas so far, in the units {@link #acquire} would write.
+     */
+    public void acquireDirect(DeltaSink sink, int len) {
+    }
+
     public boolean getWantPreNote() {
         return false;
     }

@@ -76,6 +76,19 @@ public class NdsSound {
 
     private final Memory mem;
 
+    /** where furnace's default core puts its output: a change of an output's level at a clock */
+    public interface DeltaSink {
+        /** @param out 0 left, 1 right */
+        void delta(int out, int time, int delta);
+    }
+
+    /**
+     * non null: furnace's default core (nds.cpp, "MODIFIED BY TILDEARROW", its acquireDirect), the channels
+     * reporting their level changes here, the mixer, bias and captures gone. null: the original core
+     * ({@link #tick}, furnace's ORIG_NDS_CORE).
+     */
+    private DeltaSink sink;
+
     public final class Channel {
         final boolean psg, noise;
         int control, sourceAddr, freq, loopStart, length;
@@ -87,6 +100,8 @@ public class NdsSound {
         short lfsrOut = 0x7fff;
         int counter = 0x10000;
         int output, loutput, routput;
+        /** the direct core: the volume times the master volume, the running timestamp */
+        int finalVolume, masterVolume, lastTs;
 
         Channel(boolean psg, boolean noise) {
             this.psg = psg;
@@ -121,6 +136,26 @@ public class NdsSound {
             lfsrOut = 0x7fff;
             counter = 0x10000;
             output = loutput = routput = 0;
+            finalVolume = 0;
+            lastTs = 0;
+        }
+
+        /** the direct core: the output falls to 0 now */
+        private void silence() {
+            if (sink != null) {
+                sink.delta(0, lastTs, -loutput);
+                sink.delta(1, lastTs, -routput);
+            }
+            output = loutput = routput = 0;
+        }
+
+        void computeVol() {
+            finalVolume = volume() * masterVolume;
+        }
+
+        void setMasterVol(int masterVol) {
+            masterVolume = masterVol;
+            computeVol();
         }
 
         void write(int offset, int data, int mask) {
@@ -128,13 +163,14 @@ public class NdsSound {
             switch (offset & 3) {
                 case 0 -> {
                     control = (control & ~mask) | (data & mask);
+                    computeVol();
                     if (bit(old ^ control, 31) != 0) {
                         if (busy()) keyOn();
                         else keyOff();
                     }
                     if (!playing && !hold()) {
                         sample = lfsrOut = 0;
-                        output = loutput = routput = 0;
+                        silence();
                     }
                 }
                 case 1 -> {
@@ -170,7 +206,7 @@ public class NdsSound {
                 if (busy()) control &= ~(1 << 31);
                 if (!hold()) {
                     sample = lfsrOut = 0;
-                    output = loutput = routput = 0;
+                    silence();
                 }
                 playing = false;
             }
@@ -188,6 +224,39 @@ public class NdsSound {
                 loutput = (output * lvol()) >> 7;
                 routput = (output * rvol()) >> 7;
             }
+        }
+
+        /** the direct core's update: steps to {@code timestamp}, reporting each change of level */
+        void updateDirect(int timestamp) {
+            if (playing) {
+                for (int i = lastTs; i < timestamp; i++) {
+                    int cycle = counter - freq;
+                    if (cycle > timestamp - i) cycle = timestamp - i;
+                    if (cycle < 1) cycle = 1;
+
+                    counter -= cycle;
+                    while (counter <= freq) {
+                        fetch();
+                        advance();
+                        counter += 0x10000 - freq;
+                    }
+                    output = (sample * finalVolume) >> (14 + voldiv());
+                    int lo = (output * lvol()) >> 8;
+                    int ro = (output * rvol()) >> 8;
+
+                    i += cycle - 1;
+
+                    if (loutput != lo) {
+                        sink.delta(0, i, lo - loutput);
+                        loutput = lo;
+                    }
+                    if (routput != ro) {
+                        sink.delta(1, i, ro - routput);
+                        routput = ro;
+                    }
+                }
+            }
+            lastTs = timestamp;
         }
 
         void fetch() {
@@ -425,6 +494,22 @@ public class NdsSound {
         routput = 0;
     }
 
+    /**
+     * furnace's acquireDirect: the writes made since the last call took effect at clock 0, now renders
+     * {@code len} clocks into {@code sink}.
+     */
+    public void tickDirect(DeltaSink sink, int len) {
+        this.sink = sink;
+        if (!enable()) return;
+        for (Channel ch : channel) ch.updateDirect(len);
+    }
+
+    /** the direct core's resetTS: the next writes are at clock 0 of the next {@link #tickDirect} */
+    public void resetTs(DeltaSink sink) {
+        this.sink = sink;
+        for (Channel ch : channel) ch.lastTs = 0;
+    }
+
     public void tick(int cycle) {
         loutput = routput = bias & 0x3ff;
         if (!enable()) return;
@@ -476,7 +561,10 @@ public class NdsSound {
             channel[bits(addr, 4, 4)].write(bits(addr, 2, 2), data, mask);
         } else {
             switch (addr & 0xff) {
-                case 0x00 -> control = (control & ~mask) | (data & mask);
+                case 0x00 -> {
+                    control = (control & ~mask) | (data & mask);
+                    for (Channel ch : channel) ch.setMasterVol(mvol());
+                }
                 case 0x04 -> {
                     mask &= 0x3ff;
                     bias = (bias & ~mask) | (data & mask);

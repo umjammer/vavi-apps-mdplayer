@@ -344,6 +344,7 @@ public class VgmExport {
                 if (!d.hasAcquire()) result.unsupported.add(sys);
                 continue;
             }
+            if (d.preferDirect() && d.hasAcquire()) continue; // played by the engine (result.direct)
             float vol = song.systemVol[i];
             switch (sys) {
                 case SMS:
@@ -1482,8 +1483,9 @@ public class VgmExport {
                 if (waitTime > 0) {
                     w.writeC(0x61);
                     w.writeS((int) waitTime);
-                    runTime -= (int) waitTime;
-                    wtAccum[0] += (int) waitTime;
+                    // C's int -= double: the difference is truncated, not the wait
+                    runTime = (int) (runTime - waitTime);
+                    wtAccum[0] = (int) (wtAccum[0] + waitTime);
                 }
                 if (loopSample[nextToTouch] < song.sample.size()) {
                     DivSample sample = song.sample.get(loopSample[nextToTouch]);

@@ -23,6 +23,7 @@ import mdplayer.lib.fur.DivPitchTable;
 import mdplayer.lib.fur.DivPitchTableManager;
 import mdplayer.lib.fur.DivSample;
 import mdplayer.lib.fur.SharedChannel;
+import mdplayer.lib.nes.PuNesApu;
 import mdplayer.lib.nes5e01.I5E01Apu;
 import mdplayer.lib.nes5e01.I5E01Dmc;
 
@@ -88,6 +89,8 @@ public class PlatformNES extends DivDispatch {
     private boolean isE;
     private I5E01Apu e1;
     private I5E01Dmc e2;
+    /** the plain NES's core, furnace's default (puNES) */
+    private PuNesApu nes;
     /** the register writes the 5E01 cores are yet to get, addr << 8 | value, one a sample */
     private final ArrayDeque<Integer> writes = new ArrayDeque<>();
     private int dacPeriod, dacAntiClick;
@@ -100,12 +103,24 @@ public class PlatformNES extends DivDispatch {
 
     @Override
     public boolean hasAcquire() {
-        return isE;
+        return true;
+    }
+
+    /** the plain NES plays on puNES, as level changes */
+    @Override
+    public boolean hasAcquireDirect() {
+        return !isE;
+    }
+
+    /** furnace's NES cores differ from the VGM players' (and theirs carry a DC offset) */
+    @Override
+    public boolean preferDirect() {
+        return true;
     }
 
     @Override
     protected void rWrite(int addr, int value) {
-        if (isE && !skipRegisterWrites) writes.add((addr << 8) | (value & 0xff));
+        if (!skipRegisterWrites) writes.add((addr << 8) | (value & 0xff));
         super.rWrite(addr, value);
     }
 
@@ -113,15 +128,19 @@ public class PlatformNES extends DivDispatch {
         return dpcmMem[(addr & 0x3fff) | ((dpcmBank & 15) << 14)] & 0xff;
     }
 
-    private void doWrite(int addr, int data) {
-        e1.write(addr, data);
-        e2.write(addr, data);
+    private void doWrite(int ts, int addr, int data) {
+        if (isE) {
+            e1.write(addr, data);
+            e2.write(addr, data);
+        } else {
+            nes.write(ts, addr, data);
+        }
     }
 
     /** furnace's doPCM: the PCM (not DPCM) mode plays a sample by $4011 writes */
-    private void doPCM() {
+    private void doPCM(int i, int pcmAdvance) {
         if (!dpcmMode && dacSample != -1) {
-            dacPeriod += dacRate;
+            dacPeriod += dacRate * pcmAdvance;
             if (dacPeriod >= rate) {
                 DivSample s = parent.getSample(dacSample);
                 byte[] d8 = s.data8();
@@ -130,10 +149,10 @@ public class PlatformNES extends DivDispatch {
                         int next = ((((d8[dacPos] & 0xff) + 0x80) >> 1)) & 0xff;
                         if (dacAntiClickOn && dacAntiClick < next) {
                             dacAntiClick += 8;
-                            doWrite(0x4011, dacAntiClick);
+                            doWrite(i, 0x4011, dacAntiClick);
                         } else {
                             dacAntiClickOn = false;
-                            doWrite(0x4011, next);
+                            doWrite(i, 0x4011, next);
                         }
                     }
                     dacPos++;
@@ -154,10 +173,10 @@ public class PlatformNES extends DivDispatch {
     @Override
     public void acquire(short[][] buf, int len) {
         for (int i = 0; i < len; i++) {
-            doPCM();
+            doPCM(i, 1);
 
             Integer w = writes.poll();
-            if (w != null) doWrite(w >>> 8, w & 0xff);
+            if (w != null) doWrite(i, w >>> 8, w & 0xff);
 
             e1.tick(8);
             e2.tickFrameSequence(8);
@@ -170,8 +189,41 @@ public class PlatformNES extends DivDispatch {
         }
     }
 
+    /** acquire_puNES: a queued write a chip clock, and while none is left, the PCM mode's writes */
+    @Override
+    public void acquireDirect(DeltaSink sink, int len) {
+        nes.startFrame((time, delta) -> sink.delta(0, time, delta));
+        for (int i = 0; i < len; i++) {
+            // heuristic
+            int pcmAdvance = 1;
+            if (writes.isEmpty()) {
+                if (dpcmMode || dacSample == -1) {
+                    break;
+                } else {
+                    pcmAdvance = len - i;
+                    if (dacRate > 0) {
+                        int remainTime = (rate - dacPeriod + dacRate - 1) / dacRate;
+                        if (remainTime < pcmAdvance) pcmAdvance = remainTime;
+                        if (remainTime < 1) pcmAdvance = 1;
+                    }
+                }
+            }
+            if (!writes.isEmpty()) {
+                pcmAdvance = 1;
+                int w = writes.poll();
+                doWrite(i, w >>> 8, w & 0xff);
+            }
+            i += pcmAdvance - 1;
+            doPCM(i, pcmAdvance);
+        }
+        nes.tick(len);
+    }
+
     private void applyMask() {
-        if (!isE) return;
+        if (!isE) {
+            if (nes != null) for (int i = 0; i < 5; i++) nes.muted[i] = isMuted[i];
+            return;
+        }
         e1.setMask((isMuted[0] ? 1 : 0) | (isMuted[1] ? 2 : 0));
         e2.setMask((isMuted[2] ? 1 : 0) | (isMuted[3] ? 2 : 0) | (isMuted[4] ? 4 : 0));
     }
@@ -742,6 +794,8 @@ public class PlatformNES extends DivDispatch {
             e1.reset();
             e2.reset();
             applyMask();
+        } else {
+            nes.turnOn(apuType);
         }
 
         rWrite(0x4015, 0x1f);
@@ -891,6 +945,8 @@ public class PlatformNES extends DivDispatch {
             e2.setOption(I5E01Dmc.OPT_NONLINEAR_MIXER, 1);
             e2.setMemory(this::readDMC);
             e2.setApu(e1);
+        } else {
+            nes = new PuNesApu(this::readDMC);
         }
         for (int i = 0; i < 5; i++) {
             isMuted[i] = false;

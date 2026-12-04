@@ -19,6 +19,7 @@ import mdplayer.lib.fur.DivMacroInt;
 import mdplayer.lib.fur.DivPitchTable;
 import mdplayer.lib.fur.DivWaveSynth;
 import mdplayer.lib.fur.SharedChannel;
+import mdplayer.lib.gb.GbApu;
 
 import static mdplayer.lib.fur.DivEngine.NOTE_NULL;
 import static mdplayer.lib.fur.DivEngine.NOTE_RAW_FLAG;
@@ -84,8 +85,53 @@ public class PlatformGB extends DivDispatch {
     private int model = MODEL_DMG_B;
     private final int coreQuality = 16;
 
+    /** the writes waiting for {@link #acquire}, furnace's FixedQueue of 256 */
+    private final WriteQueue writes = new WriteQueue(256);
+    /** furnace's GB core (SameBoy's APU) */
+    private GbApu gb;
+
     private void immWrite(int a, int v) {
+        writes.push(a, v & 0xff);
         addWrite(a, v & 0xff);
+    }
+
+    @Override
+    protected void rWrite(int a, int v) {
+        if (!skipRegisterWrites) writes.push(a, v & 0xff);
+        super.rWrite(a, v);
+    }
+
+    @Override
+    public boolean hasAcquire() {
+        return true;
+    }
+
+    /** furnace plays GB on SameBoy's core, whose sound differs from the VGM players' GB (libvgm, mdsound) */
+    @Override
+    public boolean preferDirect() {
+        return true;
+    }
+
+    @Override
+    public void acquire(short[][] buf, int len) {
+        for (int i = 0; i < len; i++) {
+            if (!writes.isEmpty()) {
+                gb.write(writes.addr(), writes.val());
+                writes.pop();
+            }
+            gb.advanceCycles(coreQuality);
+            buf[0][i] = gb.finalLeft;
+            buf[1][i] = gb.finalRight;
+        }
+    }
+
+    private int gbModel() {
+        return switch (model) {
+            case MODEL_CGB_C -> GbApu.MODEL_CGB_C;
+            case MODEL_CGB_E -> GbApu.MODEL_CGB_E;
+            case MODEL_AGB_NATIVE -> GbApu.MODEL_AGB_NATIVE;
+            default -> GbApu.MODEL_DMG_B;
+        };
     }
 
     private int[] volMap() {
@@ -641,6 +687,7 @@ public class PlatformGB extends DivDispatch {
         if (dumpWrites) {
             softReset();
         }
+        gb = new GbApu(gbModel(), rate);
         immWrite(0x10, 0);
         immWrite(0x26, 0x8f);
         lastPan = 0xff;

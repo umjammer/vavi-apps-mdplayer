@@ -100,6 +100,24 @@ public class PlatformNDS extends DivDispatch {
     }
 
     @Override
+    public boolean hasAcquireDirect() {
+        return true;
+    }
+
+    @Override
+    public void acquireDirect(DeltaSink sink, int len) {
+        nds.resetTs(sink::delta);
+        while (!writes.isEmpty()) {
+            QueuedWrite w = writes.poll();
+            if (w.size == 4) nds.write32(w.addr >>> 2, w.val);
+            else if (w.size == 2) nds.write16(w.addr >>> 1, w.val);
+            else nds.write8(w.addr, w.val);
+        }
+        nds.tickDirect(sink::delta, len);
+    }
+
+    /** furnace's ORIG_NDS_CORE path, unused while {@link #hasAcquireDirect} */
+    @Override
     public void acquire(short[][] buf, int len) {
         while (!writes.isEmpty()) {
             QueuedWrite w = writes.poll();
@@ -514,7 +532,7 @@ public class PlatformNDS extends DivDispatch {
         isDSi = flags.getBool("chipType", false);
         chipClock = 33513982;
         checkCustomClock(flags);
-        rate = chipClock / (2 * NDS_CORE_QUALITY);
+        rate = chipClock / 2; // the default core (acquireDirect); ORIG_NDS_CORE: chipClock / (2 * NDS_CORE_QUALITY)
         notifyPitchTable(-1);
     }
 

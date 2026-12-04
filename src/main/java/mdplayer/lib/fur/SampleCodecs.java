@@ -36,11 +36,71 @@ final class SampleCodecs {
             case DEPTH_ADPCM_A -> ymaDecode(src, out, len);
             case DEPTH_ADPCM_B -> ymbDecode(src, out, len);
             case DEPTH_VOX -> okiDecode(src, out, len);
+            case DEPTH_BRR -> brrDecode(src, out, s.length[DEPTH_BRR], s.brrEmphasis);
             default -> {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * brrUtils.c brrDecode(): SNES BRR blocks (9 bytes, 16 samples) into 16 bit, until the block with the end
+     * bit; the samples, doubled, are 15 bit wrapped. with emphasis, the S-DSP's gaussian filter is undone.
+     * C writes whole blocks past {@code out}'s end when the sample count is not a multiple of 16: they are
+     * dropped here.
+     */
+    private static void brrDecode(byte[] buf, short[] out, int len, boolean emphasis) {
+        if (len == 0) return;
+        short[] dec = new short[(len / 9 + 1) * 16];
+        int total = 0;
+        int last1 = 0, last2 = 0;
+        len -= 8; // don't read out of bounds
+        int b = 0;
+        for (int i = 0; i < len; i += 9) {
+            int control = buf[b] & 0xff;
+            for (int j = 1; j < 9; j++) {
+                int v = buf[b + j] & 0xff;
+                for (int h = 0; h < 2; h++) {
+                    int next = h == 0 ? v >> 4 : v & 15;
+                    if ((next & 8) != 0) next |= 0xfffffff0;
+                    if (control >= 0xd0) { // invalid shift
+                        next = next < 0 ? 0xfffff800 : 0;
+                    } else {
+                        next <<= control >> 4; // range
+                        next >>= 1;
+                    }
+                    switch (control & 0xc) { // filter
+                        case 4 -> next += last1 + ((-last1) >> 4);
+                        case 8 -> next += last1 * 2 + ((-last1 * 3) >> 5) - last2 + (last2 >> 4);
+                        case 12 -> next += last1 * 2 + ((-last1 * 13) >> 6) - last2 + ((last2 * 3) >> 4);
+                        default -> {
+                        }
+                    }
+                    if (next > 32767) next = 32767;
+                    if (next < -32768) next = -32768;
+                    next &= 0x7fff;
+                    if ((next & 0x4000) != 0) next |= 0xffff8000;
+                    last2 = last1;
+                    last1 = next;
+                    dec[total + (j - 1) * 2 + h] = (short) (next << 1);
+                }
+            }
+            total += 16; // end bit
+            if ((control & 1) != 0) break;
+            b += 9;
+        }
+        if (emphasis) {
+            short x0, x1 = 0, x2 = 0;
+            for (int i = 0; i <= total; i++) {
+                x0 = x1;
+                x1 = x2;
+                x2 = i >= total ? 0 : dec[i];
+                if (i == 0) continue;
+                dec[i - 1] = (short) ((x0 * 370 + x1 * 1305 + x2 * 374) >> 11);
+            }
+        }
+        System.arraycopy(dec, 0, out, 0, Math.min(total, out.length));
     }
 
     /**

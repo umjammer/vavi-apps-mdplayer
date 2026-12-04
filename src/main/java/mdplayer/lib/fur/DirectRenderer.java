@@ -109,11 +109,18 @@ public class DirectRenderer {
             if (d == null) continue;
             int n = chipSamples(i, cycles);
             int outs = chipBuf[i].length;
-            if (chipBuf[i][0].length < n) {
-                chipBuf[i] = new short[outs][n + 256];
+            if (d.hasAcquireDirect()) {
+                // n clocks of level changes, integrated into the tick's output samples
+                if (chipBuf[i][0].length < cycles) chipBuf[i] = new short[outs][cycles + 256];
+                stepsToSamples(i, d, n, cycles);
+                n = cycles;
+            } else {
+                if (chipBuf[i][0].length < n) {
+                    chipBuf[i] = new short[outs][n + 256];
+                }
+                for (short[] b : chipBuf[i]) java.util.Arrays.fill(b, 0, n, (short) 0);
+                if (n > 0) d.acquire(chipBuf[i], n);
             }
-            for (short[] b : chipBuf[i]) java.util.Arrays.fill(b, 0, n, (short) 0);
-            if (n > 0) d.acquire(chipBuf[i], n);
 
             float vol = song.systemVol[i] * d.getPostAmp() * song.masterVol;
             float pan = song.systemPan[i], panFR = song.systemPanFR[i];
@@ -143,6 +150,53 @@ public class DirectRenderer {
         }
         pos += cycles;
         return cycles;
+    }
+
+    /** per direct system and output: the level an {@link DivDispatch#acquireDirect} dispatch is at */
+    private long[][] levels;
+    /** per output: the deltas taking full effect from an output sample on, and those within it */
+    private double[][] stepAt, partAt;
+
+    /**
+     * runs {@code n} clocks of an {@link DivDispatch#acquireDirect} dispatch into {@code cycles} output
+     * samples of its chip buffer, each the mean of the level over the sample (blip_buf's band limited step,
+     * as a box)
+     */
+    private void stepsToSamples(int i, DivDispatch d, int n, int cycles) {
+        int outs = chipBuf[i].length;
+        if (levels == null) levels = new long[direct.length][];
+        if (levels[i] == null) levels[i] = new long[outs];
+        if (stepAt == null || stepAt.length < outs || stepAt[0].length < cycles + 2) {
+            stepAt = new double[outs][cycles + 256];
+            partAt = new double[outs][cycles + 256];
+        }
+        for (int o = 0; o < outs; o++) {
+            java.util.Arrays.fill(stepAt[o], 0, cycles + 2, 0);
+            java.util.Arrays.fill(partAt[o], 0, cycles + 2, 0);
+        }
+        if (n > 0) {
+            d.acquireDirect((out, time, delta) -> {
+                if (out >= outs) return;
+                double at = (double) time * cycles / n;
+                int k = (int) at;
+                if (k >= cycles) {
+                    stepAt[out][cycles] += delta;
+                    return;
+                }
+                partAt[out][k] += delta * (1 - (at - k)); // the part of sample k after the change
+                stepAt[out][k + 1] += delta;
+            }, n);
+        }
+        for (int o = 0; o < outs; o++) {
+            double run = levels[i][o];
+            short[] b = chipBuf[i][o];
+            for (int k = 0; k < cycles; k++) {
+                run += stepAt[o][k];
+                b[k] = (short) Math.clamp(Math.round(run + partAt[o][k]), -32768, 32767);
+            }
+            run += stepAt[o][cycles];
+            levels[i][o] = Math.round(run);
+        }
     }
 
     /**

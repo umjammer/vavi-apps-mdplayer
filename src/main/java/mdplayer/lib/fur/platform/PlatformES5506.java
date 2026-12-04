@@ -208,7 +208,8 @@ public class PlatformES5506 extends DivDispatch {
         for (int h = 0; h < len; h++) {
             while (!hostIntf32.isEmpty()) {
                 HostWrite w = hostIntf32.poll();
-                for (int st = 0; st < 4; st++) hostIntf8.add(new int[] {w.addr, w.val, st == 3 ? w.delay : 0, st});
+                // furnace's write QueuedHostIntf(s, a, v, d) takes the delay and stores delay(0): writes never wait
+                for (int st = 0; st < 4; st++) hostIntf8.add(new int[] {w.addr, w.val, 0, st});
             }
             es5506.tickPerf();
             if (cycle > 0) {
