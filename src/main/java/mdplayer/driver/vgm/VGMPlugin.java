@@ -2,6 +2,7 @@ package mdplayer.driver.vgm;
 
 import java.io.InputStream;
 import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -616,6 +617,27 @@ public class VGMPlugin extends BasePlugin<VgmDriver> {
                 hiyorimiDeviceFlag |= 0x2;
 
                 put(Msm5232Chip.class, chip);
+            }
+        }
+
+        // mdplayer's own extension
+        for (var ext : driverVirtual.vgm.extChips) {
+            Class<? extends ExtSoundChip> c = ExtSoundChip.of(ext.type());
+            if (c == null) {
+                logger.log(Level.WARNING, "no chip for the extension type " + ext.type());
+                continue;
+            }
+            for (int i = 0; i < (ext.dual() ? 2 : 1); i++) {
+                MDSound.Chip chip = new MDSound.Chip();
+                chip.id = i;
+                chip.instrument = chipRegister.chip(c).instrument(i);
+                chip.samplingRate = setting.getOutputDevice().getSampleRate();
+                chip.volume = setting.getBalance().getVolume(MAIN_TAG, c);
+                chip.clock = ext.clock();
+                chip.option = null;
+                hiyorimiDeviceFlag |= 0x2;
+
+                put(c, chip);
             }
         }
 

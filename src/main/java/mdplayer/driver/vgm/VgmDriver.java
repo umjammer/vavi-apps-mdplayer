@@ -301,6 +301,16 @@ public class VgmDriver extends BaseDriver {
                 plugin.chipRegister.chip(Msm5232Chip.class).write(chipId, addr, data, model);
             }
 
+            @Override public void writeExt(int type, int chipId, int addr, int data) {
+                Class<? extends ExtSoundChip> c = ExtSoundChip.of(type);
+                if (c != null) plugin.chipRegister.chip(c).write(chipId, addr, data, model);
+            }
+
+            @Override public void writeExtRam(int type, int chipId, int start, byte[] buf, int adr, int size) {
+                Class<? extends ExtSoundChip> c = ExtSoundChip.of(type);
+                if (c != null) plugin.chipRegister.chip(c).writeRam(chipId, start, buf, adr, size, model);
+            }
+
             @Override public void writeK005289(int chipId, int addr, int data) {
                 plugin.chipRegister.chip(K005289Chip.class).write(chipId, addr, data, model);
             }

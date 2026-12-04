@@ -43,6 +43,22 @@ public final class Platforms {
         platforms.put(DivSystem.FDS, PlatformFDS::new);
         platforms.put(DivSystem.POKEY, PlatformPOKEY::new);
         platforms.put(DivSystem.VBOY, PlatformVB::new);
+        platforms.put(DivSystem.BUBSYS_WSG, PlatformBubSysWSG::new);
+        platforms.put(DivSystem.MSM5232, PlatformMSM5232::new);
+        platforms.put(DivSystem.VRC6, PlatformVRC6::new);
+        platforms.put(DivSystem.N163, PlatformN163::new);
+        platforms.put(DivSystem.MMC5, PlatformMMC5::new);
+        platforms.put(DivSystem.SNES, PlatformSNES::new);
+        platforms.put(DivSystem.C64_6581, () -> {
+            PlatformC64 d = new PlatformC64();
+            d.setChipModel(true);
+            return d;
+        });
+        platforms.put(DivSystem.C64_8580, () -> {
+            PlatformC64 d = new PlatformC64();
+            d.setChipModel(false);
+            return d;
+        });
         platforms.put(DivSystem.YM2610_FULL, PlatformYM2610::new);
         platforms.put(DivSystem.YM2610B, () -> new PlatformYM2610(true));
         platforms.put(DivSystem.SAA1099, () -> {

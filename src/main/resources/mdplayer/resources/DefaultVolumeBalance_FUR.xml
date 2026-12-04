@@ -59,8 +59,14 @@
    <Es5503Volume>0</Es5503Volume>
    <Es5505Volume>0</Es5505Volume>
    <Msm5205Volume>0</Msm5205Volume>
-   <Msm5232Volume>0</Msm5232Volume>
-   <K005289Volume>0</K005289Volume>
+   <Msm5232Volume>11</Msm5232Volume>
+   <K005289Volume>20</K005289Volume>
+   <VRC6SoundVolume>-23</VRC6SoundVolume>
+   <N163SoundVolume>-7</N163SoundVolume>
+   <MMC5SoundVolume>-15</MMC5SoundVolume>
+   <SID6581SoundVolume>-19</SID6581SoundVolume>
+   <SID8580SoundVolume>-26</SID8580SoundVolume>
+   <SDSPSoundVolume>17</SDSPSoundVolume>
    <VsuVolume>-12</VsuVolume>
    <GigatronVolume>0</GigatronVolume>
    <PokeyVolume>-21</PokeyVolume>

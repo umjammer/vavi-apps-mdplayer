@@ -61,3 +61,9 @@ mdplayer.chips.ZxBeepChip
 mdplayer.chips.Cs4231Chip
 mdplayer.chips.MPcmChip
 mdplayer.chips.Upd7759Chip
+mdplayer.chips.Vrc6SoundChip
+mdplayer.chips.N163SoundChip
+mdplayer.chips.Mmc5SoundChip
+mdplayer.chips.Sid6581SoundChip
+mdplayer.chips.Sid8580SoundChip
+mdplayer.chips.SpcSoundChip

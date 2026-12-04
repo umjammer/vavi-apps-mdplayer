@@ -440,6 +440,19 @@ public class Sid {
     }
 
     /**
+     * Whether an envelope's rate counter stands at its period, to be reset by the next cycle. A
+     * register write that lands on that cycle can lose the reset (the ADSR delay bug, 2^15 cycles
+     * before the envelope moves): a player that writes on its own sample grid can meet it on every
+     * note where the tracker that made the song never does.
+     */
+    public boolean envelopeStepPending() {
+        for (Voice v : voice) {
+            if (v.envelope.rateCounter == v.envelope.ratePeriod) return true;
+        }
+        return false;
+    }
+
+    /**
      * Read state.
      */
     public State readState() {

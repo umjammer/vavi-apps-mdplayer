@@ -18,6 +18,7 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 
 import mdplayer.lib.fur.DivDispatch.RegWrite;
+import mdplayer.lib.vgm.VgmExt;
 
 import static java.lang.System.getLogger;
 import static mdplayer.lib.fur.DivSample.DEPTH_8BIT;
@@ -37,6 +38,67 @@ public class VgmExport {
 
     /** the VGM version written, 1.71: no Lynx (Mikey is 1.72) */
     public static final int VERSION = 0x171;
+
+    /**
+     * systems furnace does not export, which this writes in the forms mdplayer reads: the Bubble System
+     * and the MSM5232 in libvgm's draft (header 0xEC / 0xF4, commands 0x42 / 0x43)
+     */
+    static final java.util.Set<DivSystem> EXTENDED = java.util.EnumSet.of(DivSystem.BUBSYS_WSG, DivSystem.MSM5232,
+            DivSystem.VRC6, DivSystem.N163, DivSystem.MMC5, DivSystem.C64_6581, DivSystem.C64_8580, DivSystem.SNES);
+
+    /** @return the {@link VgmExt} type mdplayer plays a system as, 0 for none */
+    static int extTypeOf(DivSystem sys) {
+        return switch (sys) {
+            case VRC6 -> VgmExt.VRC6;
+            case N163 -> VgmExt.N163;
+            case MMC5 -> VgmExt.MMC5;
+            case C64_6581 -> VgmExt.SID_6581;
+            case C64_8580 -> VgmExt.SID_8580;
+            case SNES -> VgmExt.SNES;
+            default -> 0;
+        };
+    }
+
+    /** the dispatches whose ram goes out as a {@link VgmExt#DATA_BLOCK}, by chip */
+    private final DivDispatch[] extRam = new DivDispatch[2];
+
+    /** ram bytes written one by one, sent as one block when they stop following each other */
+    private final java.io.ByteArrayOutputStream extRamPending = new java.io.ByteArrayOutputStream();
+    private int extRamType, extRamStart;
+    private boolean extRamSecond;
+
+    private void extRamByte(int type, boolean second, int addr, int val) {
+        if (extRamPending.size() > 0
+                && (type != extRamType || second != extRamSecond || addr != extRamStart + extRamPending.size())) {
+            flushExtRam();
+        }
+        if (extRamPending.size() == 0) {
+            extRamType = type;
+            extRamSecond = second;
+            extRamStart = addr;
+        }
+        extRamPending.write(val);
+    }
+
+    private void flushExtRam() {
+        if (extRamPending.size() == 0) return;
+        byte[] b = extRamPending.toByteArray();
+        extRamBlock(extRamType, extRamSecond, extRamStart, b, 0, b.length);
+        extRamPending.reset();
+    }
+
+    private void extRamBlock(int type, boolean second, int start, byte[] data, int offset, int length) {
+        w.writeC(0x67);
+        w.writeC(0x66);
+        w.writeC(VgmExt.DATA_BLOCK);
+        w.writeI((second ? 0x80000000 : 0) | (length + 5));
+        w.writeC(type);
+        w.writeI(start);
+        for (int i = 0; i < length; i++) w.writeC(data[offset + i]);
+    }
+
+    /** the K005289 prom banks of the channels, as the Bubble System dispatch dumps its waves */
+    private final byte[][] k005289Wave = new byte[2][32];
 
     /** the export gives up after this many ticks (a song that neither loops nor stops) */
     public static final int MAX_TICKS = 60 * 60 * 60;
@@ -237,6 +299,8 @@ public class VgmExport {
         int hasGB = 0, hasNES = 0, hasMultiPCM = 0, hasuPD7759 = 0, hasOKIM6258 = 0, hasK054539 = 0, hasOKIM6295 = 0;
         int hasK051649 = 0, hasPCE = 0, hasC140 = 0, c140Type = 0, hasK053260 = 0, hasPOKEY = 0, hasQSound = 0, hasSCSP = 0;
         int hasSwan = 0, hasVSU = 0, hasSAA = 0, hasES5503 = 0, hasES5505 = 0, hasX1 = 0, hasC352 = 0, hasGA20 = 0, hasLynx = 0;
+        int hasK005289 = 0, hasMSM5232 = 0;
+        int[] extClock = new int[16]; // by VgmExt type
         int[] chipVolSum = {0}, chipAccounting = {0};
         List<Integer> chipVol = new ArrayList<>();
 
@@ -263,7 +327,8 @@ public class VgmExport {
             DivSystem sys = song.system[i];
             DivDispatch d = e.dispatches[i];
             DivSysDef def = DivSysDef.get(sys);
-            if (d instanceof DivEngine.DummyDispatch || def == null || def.vgmVersion == 0 || def.vgmVersion > version) {
+            if (d instanceof DivEngine.DummyDispatch || def == null
+                    || ((def.vgmVersion == 0 || def.vgmVersion > version) && !EXTENDED.contains(sys))) {
                 result.unsupported.add(sys);
                 continue;
             }
@@ -552,6 +617,40 @@ public class VgmExport {
                         hasES5505 = 0x80000000 | d.chipClock;
                         willExport[i] = true;
                         writeES5506[0] = d;
+                    }
+                    break;
+                case VRC6, N163, MMC5, C64_6581, C64_8580, SNES: {
+                    int t = extTypeOf(sys);
+                    if (extClock[t] == 0) {
+                        extClock[t] = d.chipClock;
+                        willExport[i] = true;
+                        if (sys == DivSystem.SNES) extRam[0] = d;
+                    } else if ((extClock[t] & 0x40000000) == 0) {
+                        isSecond[i] = true;
+                        willExport[i] = true;
+                        extClock[t] |= 0x40000000;
+                        if (sys == DivSystem.SNES) extRam[1] = d;
+                    }
+                    break;
+                }
+                case BUBSYS_WSG:
+                    if (hasK005289 == 0) {
+                        hasK005289 = d.chipClock;
+                        willExport[i] = true;
+                    } else if ((hasK005289 & 0x40000000) == 0) {
+                        isSecond[i] = true;
+                        willExport[i] = true;
+                        hasK005289 |= 0x40000000;
+                    }
+                    break;
+                case MSM5232:
+                    if (hasMSM5232 == 0) {
+                        hasMSM5232 = d.chipClock;
+                        willExport[i] = true;
+                    } else if ((hasMSM5232 & 0x40000000) == 0) {
+                        isSecond[i] = true;
+                        willExport[i] = true;
+                        hasMSM5232 |= 0x40000000;
                     }
                     break;
                 case VBOY:
@@ -864,14 +963,35 @@ public class VgmExport {
         w.writeI(hasC352);
         w.writeI(hasGA20);
         w.writeI(hasLynx);
-        for (int i = 0; i < 6; i++) w.writeI(0);
+        w.writeI(0); // 0xE8
+        w.writeI(hasK005289); // 0xEC, libvgm's draft
+        w.writeI(0); // 0xF0
+        w.writeI(hasMSM5232); // 0xF4, libvgm's draft
+        w.writeI(0); // 0xF8
+        w.writeI(0); // 0xFC
 
+        // the extra header, 16 bytes for mdplayer's own chip list (VgmExt)
         int exHeaderOff = w.tell();
-        w.writeI(12);
+        int extCount = 0;
+        for (int c : extClock) if (c != 0) extCount++;
+        w.writeI(extCount != 0 ? VgmExt.EXTRA_HEADER_SIZE : 12);
         w.writeI(0);
-        w.writeI(4);
+        w.writeI(extCount != 0 ? 8 : 4);
+        if (extCount != 0) w.writeI(0); // the chip list, filled below
         w.writeC(chipVol.size());
         for (int v : chipVol) w.writeI(v);
+        if (extCount != 0) {
+            int listOff = w.tell();
+            w.seek(exHeaderOff + 12);
+            w.writeI(listOff - (exHeaderOff + 12));
+            w.seek(listOff);
+            w.writeC(extCount);
+            for (int t = 0; t < extClock.length; t++) {
+                if (extClock[t] == 0) continue;
+                w.writeC(t);
+                w.writeI(extClock[t]);
+            }
+        }
 
         int songOff = w.tell();
 
@@ -945,6 +1065,14 @@ public class VgmExport {
                 writePadded(o.getSampleMem(0), o.getSampleMemOffset(0), usage);
             }
             romBlock(writeMultiPCM[i], 0, 0x89, i);
+        }
+        for (int i = 0; i < 2; i++) {
+            DivDispatch x = extRam[i];
+            if (x != null) {
+                // the whole ram the dispatch rendered: the sample directory and the BRR samples
+                int usage = Math.max(x.getSampleMemUsage(0), 0x400 + 8 * 4 + 8 * 9 * 16);
+                extRamBlock(VgmExt.SNES, i == 1, 0, x.getSampleMem(0), 0, usage);
+            }
         }
         for (int i = 0; i < 2; i++) {
             DivDispatch r = writeRF5C68[i];
@@ -1120,6 +1248,7 @@ public class VgmExport {
                 int lastOne = 0;
                 for (DelayedWrite dw : sortedWrites) {
                     if (dw.time > lastOne) {
+                        flushExtRam();
                         int delay = dw.time - lastOne;
                         long[] acc = {0};
                         delay = runStreams(delay, acc);
@@ -1133,6 +1262,7 @@ public class VgmExport {
                     }
                     performVGMWrite(song.system[dw.sys], dw.addr, dw.val, streamIDs[dw.sys], isSecond[dw.sys], bankOffset[dw.sys]);
                 }
+                flushExtRam();
                 sortedWrites.clear();
                 totalWait -= lastOne;
                 tickCount += lastOne;
@@ -1548,6 +1678,59 @@ public class VgmExport {
                 break;
             case ES5506:
                 w.writeC(0xbe);
+                w.writeC(baseAddr2 | (addr & 0x7f));
+                w.writeC(val & 0xff);
+                break;
+            case SNES:
+                if (addr >= mdplayer.lib.fur.platform.PlatformSNES.RAM) {
+                    extRamByte(VgmExt.SNES, isSecond, addr & 0xffff, val);
+                    break;
+                }
+                flushExtRam();
+                w.writeC(VgmExt.CMD);
+                w.writeC((isSecond ? 0x80 : 0) | VgmExt.SNES);
+                w.writeS_BE(addr & 0xffff); // the delay after it, the register
+                w.writeC(val & 0xff);
+                break;
+            case VRC6, N163, MMC5, C64_6581, C64_8580:
+                w.writeC(VgmExt.CMD);
+                w.writeC((isSecond ? 0x80 : 0) | extTypeOf(sys));
+                w.writeS_BE(addr & 0xffff);
+                w.writeC(val & 0xff);
+                break;
+            case BUBSYS_WSG: {
+                int id = isSecond ? 0x80 : 0;
+                if (addr >= mdplayer.lib.fur.platform.PlatformBubSysWSG.WAVE_BASE) {
+                    // a channel's wave: its prom bank, sent once the 32 steps are in
+                    int ch = ((addr - mdplayer.lib.fur.platform.PlatformBubSysWSG.WAVE_BASE) >> 5) & 1;
+                    int step = (addr - mdplayer.lib.fur.platform.PlatformBubSysWSG.WAVE_BASE) & 31;
+                    k005289Wave[ch][step] = (byte) (val & 0x0f);
+                    if (step == 31) {
+                        w.writeC(0x67);
+                        w.writeC(0x66);
+                        w.writeC(0xc3);
+                        w.writeI((isSecond ? 0x80000000 : 0) | (32 + 2));
+                        w.writeS(ch << 8);
+                        for (int i = 0; i < 32; i++) w.writeC(k005289Wave[ch][i]);
+                    }
+                } else if (addr < 2) {
+                    // the period: latch it (LD), then load it (TG)
+                    w.writeC(0x42);
+                    w.writeC(id | ((2 + addr) << 4) | ((val >> 8) & 0x0f));
+                    w.writeC(val & 0xff);
+                    w.writeC(0x42);
+                    w.writeC(id | ((4 + addr) << 4));
+                    w.writeC(0);
+                } else if (addr < 4) {
+                    // wave << 5 | volume: furnace's wave index is not a prom bank, a channel plays bank 0 of its own
+                    w.writeC(0x42);
+                    w.writeC(id | ((addr - 2) << 4));
+                    w.writeC(val & 0x0f);
+                }
+                break;
+            }
+            case MSM5232:
+                w.writeC(0x43);
                 w.writeC(baseAddr2 | (addr & 0x7f));
                 w.writeC(val & 0xff);
                 break;

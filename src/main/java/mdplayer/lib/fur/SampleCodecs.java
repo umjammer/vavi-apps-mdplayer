@@ -57,11 +57,195 @@ final class SampleCodecs {
             case DEPTH_ADPCM_A -> ymaEncode(in, out, (n + 511) & ~0x1ff);
             case DEPTH_ADPCM_B -> ymbEncode(in, out, (n + 511) & ~0x1ff);
             case DEPTH_VOX -> okiEncode(in, out, n);
+            case DEPTH_BRR -> {
+                int count = s.isLoopable() ? Math.min(s.loopEnd, n) : n;
+                brrEncode(in, out, count, s.loop ? s.loopStart : -1, s.brrEmphasis, s.brrNoFilter);
+            }
             default -> {
                 return false;
             }
         }
         return true;
+    }
+
+    // ---- BRR (brrUtils.c)
+
+    private static int brrNext(short[] buf, int j) {
+        return buf[j] - (buf[j] >> 3);
+    }
+
+    /** one block of 16 samples with a range and a filter; last[0..1] and the error sum are updated */
+    private static void brrEncodeBlock(short[] buf, byte[] out, int range, int filter, short[] last, int[] errorSum) {
+        int sum = 0;
+        for (int j = 0; j < 16; j++) {
+            int s = brrNext(buf, j);
+            int last1 = last[0], last2 = last[1];
+            int pred = switch (filter) {
+                case 1 -> s - (((last1 * 2) * 15) >> 4);
+                case 2 -> s + (((last2 * 2) * 15) >> 4) - (((last1 * 2) * 61) >> 5);
+                case 3 -> s + (((last2 * 2) * 13) >> 4) - (((last1 * 2) * 115) >> 6);
+                default -> s;
+            };
+            pred = Math.clamp(pred, -32768, 32767);
+
+            int preOut = pred >> range;
+            if (range != 0) {
+                if ((pred & (1 << (range >> 1))) != 0) preOut++;
+                if (filter == 0 && range >= 12 && preOut < -7) preOut = -7;
+            }
+            preOut = Math.clamp(preOut, -8, 7);
+
+            int nibble = preOut & 15;
+            if ((j & 1) != 0) {
+                out[j >> 1] |= (byte) nibble;
+            } else {
+                out[j >> 1] = (byte) (nibble << 4);
+            }
+
+            int nextDec = nibble;
+            if ((nextDec & 8) != 0) nextDec |= 0xfffffff0;
+            if (range >= 13) { // invalid shift
+                nextDec = nextDec < 0 ? 0xfffff800 : 0;
+            } else {
+                nextDec <<= range;
+                nextDec >>= 1;
+            }
+            switch (filter) {
+                case 1 -> nextDec += last1 + ((-last1) >> 4);
+                case 2 -> nextDec += last1 * 2 + ((-last1 * 3) >> 5) - last2 + (last2 >> 4);
+                case 3 -> nextDec += last1 * 2 + ((-last1 * 13) >> 6) - last2 + ((last2 * 3) >> 4);
+                default -> {}
+            }
+            nextDec &= 0x7fff;
+            if ((nextDec & 0x4000) != 0) nextDec |= 0xffff8000;
+
+            sum += Math.abs(s - (nextDec << 1));
+
+            last[1] = (short) last1;
+            last[0] = (short) nextDec;
+        }
+        errorSum[0] = sum;
+    }
+
+    /** furnace's pre-emphasis, so the hardware's gaussian interpolation does not dull the sample */
+    private static int[] brrEmphasis(short[] in, int[] x) {
+        for (int j = 0; j < 17; j++) {
+            x[0] = x[1];
+            x[1] = x[2];
+            x[2] = in[j];
+            if (j == 0) continue;
+            int emphOut = ((x[1] << 11) - x[0] * 370 - in[j] * 374) / 1305;
+            in[j - 1] = (short) Math.clamp(emphOut, -32768, 32767);
+        }
+        return x;
+    }
+
+    /** @return the bytes written, 9 a block, and one more block for the loop when there is one */
+    static int brrEncode(short[] buf, byte[] out, int len, int loopStart, boolean emphasis, boolean noFilter) {
+        if (len == 0) return 0;
+        int total = 0, filter = 0, range = 0;
+        int numFilters = noFilter ? 2 : 4;
+        int[] x = new int[3];
+        short[] in = new short[17];
+        short[][][] last = new short[4][13][2];
+        int[][] avgError = new int[4][13];
+        byte[][][] possibleOut = new byte[4][13][8];
+        int[] err = new int[1];
+        int o = 0;
+
+        for (int i = 0; i < len; i += 16) {
+            if (i + 17 > len) {
+                int p = i;
+                for (int j = 0; j < 17; j++) {
+                    if (p >= len) {
+                        if (loopStart < 0 || loopStart >= len) {
+                            in[j] = 0;
+                        } else {
+                            p = loopStart;
+                            in[j] = buf[p++];
+                        }
+                    } else {
+                        in[j] = buf[p++];
+                    }
+                }
+            } else {
+                System.arraycopy(buf, i, in, 0, 17);
+            }
+            if (emphasis) brrEmphasis(in, x);
+
+            for (int j = 0; j < numFilters; j++) {
+                for (int k = 0; k < 13; k++) {
+                    brrEncodeBlock(in, possibleOut[j][k], k, j, last[j][k], err);
+                    avgError[j][k] = err[0];
+                }
+            }
+
+            int candError = Integer.MAX_VALUE;
+            if (i == 0) {
+                filter = 0;
+                for (int k = 0; k < 13; k++) {
+                    if (avgError[0][k] < candError) {
+                        candError = avgError[0][k];
+                        range = k;
+                    }
+                }
+            } else {
+                for (int j = 0; j < numFilters; j++) {
+                    for (int k = 0; k < 13; k++) {
+                        if (avgError[j][k] < candError) {
+                            candError = avgError[j][k];
+                            filter = j;
+                            range = k;
+                        }
+                    }
+                }
+            }
+
+            out[o] = (byte) ((range << 4) | (filter << 2) | ((i + 16 >= len && loopStart < 0) ? 1 : 0));
+            System.arraycopy(possibleOut[filter][range], 0, out, o + 1, 8);
+
+            short l1 = last[filter][range][0], l2 = last[filter][range][1];
+            for (int j = 0; j < numFilters; j++) {
+                for (int k = 0; k < 13; k++) {
+                    last[j][k][0] = l1;
+                    last[j][k][1] = l2;
+                }
+            }
+            o += 9;
+            total += 9;
+        }
+        // the loop block
+        if (loopStart >= 0 && loopStart < len) {
+            int p = loopStart;
+            for (int i = 0; i < 17; i++) {
+                if (p >= len) p = loopStart;
+                in[i] = buf[p++];
+            }
+            if (emphasis) brrEmphasis(in, x);
+
+            for (int j = 0; j < 2; j++) {
+                for (int k = 0; k < 13; k++) {
+                    brrEncodeBlock(in, possibleOut[j][k], k, j, last[j][k], err);
+                    avgError[j][k] = err[0];
+                }
+            }
+            int candError = Integer.MAX_VALUE;
+            for (int j = 0; j < 2; j++) {
+                for (int k = 0; k < 13; k++) {
+                    if (avgError[j][k] < candError) {
+                        candError = avgError[j][k];
+                        filter = j;
+                        range = k;
+                    }
+                }
+            }
+            if (o + 9 <= out.length) {
+                out[o] = (byte) ((range << 4) | (filter << 2) | 3);
+                System.arraycopy(possibleOut[filter][range], 0, out, o + 1, 8);
+            }
+            total += 9;
+        }
+        return total;
     }
 
     // ---- helpers
