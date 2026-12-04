@@ -33,6 +33,11 @@ public final class Platforms {
         platforms.put(DivSystem.YM2151, PlatformArcade::new);
         platforms.put(DivSystem.OPLL, PlatformOPLL::new);
         platforms.put(DivSystem.NES, PlatformNES::new);
+        platforms.put(DivSystem._5E01, () -> {
+            PlatformNES p = new PlatformNES();
+            p.set5E01(true);
+            return p;
+        });
         platforms.put(DivSystem.GB, PlatformGB::new);
         platforms.put(DivSystem.PCE, PlatformPCE::new);
         platforms.put(DivSystem.T6W28, PlatformT6W28::new);

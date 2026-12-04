@@ -10,6 +10,7 @@
 
 package mdplayer.lib.fur.platform;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
 
 import mdplayer.lib.fur.DivCommand;
@@ -22,13 +23,17 @@ import mdplayer.lib.fur.DivPitchTable;
 import mdplayer.lib.fur.DivPitchTableManager;
 import mdplayer.lib.fur.DivSample;
 import mdplayer.lib.fur.SharedChannel;
+import mdplayer.lib.nes5e01.I5E01Apu;
+import mdplayer.lib.nes5e01.I5E01Dmc;
 
 import static mdplayer.lib.fur.DivEngine.NOTE_NULL;
 import static mdplayer.lib.fur.DivEngine.NOTE_RAW_FLAG;
 
 
 /**
- * Ricoh 2A03 (port of platform/nes.cpp, register dump only).
+ * Ricoh 2A03 (port of platform/nes.cpp): a register dump for the VGM. The 5E01, which has no VGM
+ * form, also plays here by NSFPlay's 5E01 cores (the useNP and isE path of furnace) through
+ * {@link mdplayer.lib.fur.DirectRenderer}.
  */
 public class PlatformNES extends DivDispatch {
 
@@ -81,9 +86,94 @@ public class PlatformNES extends DivDispatch {
     private boolean dpcmMode, dpcmModeDefault, resetSweep, goingToLoop, countMode;
     /** 5E01 */
     private boolean isE;
+    private I5E01Apu e1;
+    private I5E01Dmc e2;
+    /** the register writes the 5E01 cores are yet to get, addr << 8 | value, one a sample */
+    private final ArrayDeque<Integer> writes = new ArrayDeque<>();
+    private int dacPeriod, dacAntiClick;
+    private boolean dacAntiClickOn;
+    private final int[] out1 = new int[2], out2 = new int[2];
 
     public void set5E01(boolean use) {
         isE = use;
+    }
+
+    @Override
+    public boolean hasAcquire() {
+        return isE;
+    }
+
+    @Override
+    protected void rWrite(int addr, int value) {
+        if (isE && !skipRegisterWrites) writes.add((addr << 8) | (value & 0xff));
+        super.rWrite(addr, value);
+    }
+
+    private int readDMC(int addr) {
+        return dpcmMem[(addr & 0x3fff) | ((dpcmBank & 15) << 14)] & 0xff;
+    }
+
+    private void doWrite(int addr, int data) {
+        e1.write(addr, data);
+        e2.write(addr, data);
+    }
+
+    /** furnace's doPCM: the PCM (not DPCM) mode plays a sample by $4011 writes */
+    private void doPCM() {
+        if (!dpcmMode && dacSample != -1) {
+            dacPeriod += dacRate;
+            if (dacPeriod >= rate) {
+                DivSample s = parent.getSample(dacSample);
+                byte[] d8 = s.data8();
+                if (s.samples > 0 && d8 != null && dacPos < s.samples) {
+                    if (!isMuted[4]) {
+                        int next = ((((d8[dacPos] & 0xff) + 0x80) >> 1)) & 0xff;
+                        if (dacAntiClickOn && dacAntiClick < next) {
+                            dacAntiClick += 8;
+                            doWrite(0x4011, dacAntiClick);
+                        } else {
+                            dacAntiClickOn = false;
+                            doWrite(0x4011, next);
+                        }
+                    }
+                    dacPos++;
+                    if (s.isLoopable() && dacPos >= s.loopEnd) {
+                        dacPos = s.loopStart;
+                    } else if (dacPos >= s.samples) {
+                        dacSample = -1;
+                    }
+                    dacPeriod -= rate;
+                } else {
+                    dacSample = -1;
+                }
+            }
+        }
+    }
+
+    /** acquire_NSFPlayE */
+    @Override
+    public void acquire(short[][] buf, int len) {
+        for (int i = 0; i < len; i++) {
+            doPCM();
+
+            Integer w = writes.poll();
+            if (w != null) doWrite(w >>> 8, w & 0xff);
+
+            e1.tick(8);
+            e2.tickFrameSequence(8);
+            e2.tick(8);
+            e1.render(out1);
+            e2.render(out2);
+
+            int sample = (out1[0] + out1[1] + out2[0] + out2[1]) << 1;
+            buf[0][i] = (short) Math.clamp(sample, -32768, 32767);
+        }
+    }
+
+    private void applyMask() {
+        if (!isE) return;
+        e1.setMask((isMuted[0] ? 1 : 0) | (isMuted[1] ? 2 : 0));
+        e2.setMask((isMuted[2] ? 1 : 0) | (isMuted[3] ? 2 : 0) | (isMuted[4] ? 4 : 0));
     }
 
     private static int calcDPCMRate(int inRate) {
@@ -360,6 +450,7 @@ public class PlatformNES extends DivDispatch {
                     } else {
                         dacPos = 0;
                     }
+                    dacPeriod = 0;
                     if (value != NOTE_NULL) {
                         if ((value & NOTE_RAW_FLAG) != 0) {
                             ch.baseFreq = value & ~NOTE_RAW_FLAG;
@@ -582,6 +673,7 @@ public class PlatformNES extends DivDispatch {
     @Override
     public void muteChannel(int ch, boolean mute) {
         isMuted[ch] = mute;
+        applyMask();
     }
 
     @Override
@@ -620,6 +712,7 @@ public class PlatformNES extends DivDispatch {
 
     @Override
     public void reset() {
+        writes.clear();
         for (int i = 0; i < 5; i++) {
             chan[i] = new Channel(parent.song.compatFlags.linearPitch != 0);
             chan[i].pitchTable = pitchTable;
@@ -643,6 +736,13 @@ public class PlatformNES extends DivDispatch {
         nextDPCMDelta = -1;
         lastDPCMFreq = 15;
         linearCount = 255;
+        dacPeriod = 0;
+
+        if (isE) {
+            e1.reset();
+            e2.reset();
+            applyMask();
+        }
 
         rWrite(0x4015, 0x1f);
         rWrite(0x4001, chan[0].sweep);
@@ -655,6 +755,9 @@ public class PlatformNES extends DivDispatch {
                 rWrite(0x4000 + i * 4, (chan[i].envMode << 4) | ((chan[i].duty & 3) << 6));
             }
         }
+
+        dacAntiClickOn = true;
+        dacAntiClick = 0;
     }
 
     @Override
@@ -675,8 +778,16 @@ public class PlatformNES extends DivDispatch {
             chipClock = (int) (COLOR_NTSC / 2.0);
             apuType = 0;
         }
+        if (isE) {
+            e1.setClock(rate);
+            e1.setRate(rate);
+            e2.setClock(rate);
+            e2.setRate(rate);
+            e2.setPal(apuType == 1);
+        }
         checkCustomClock(flags);
         rate = chipClock;
+        if (isE) rate /= 8;
 
         dpcmModeDefault = flags.getBool("dpcmMode", true);
         resetSweep = flags.getBool("resetSweep", false);
@@ -773,6 +884,14 @@ public class PlatformNES extends DivDispatch {
         samplePitchTable.init(parent);
         dumpWrites = false;
         skipRegisterWrites = false;
+        if (isE) {
+            e1 = new I5E01Apu();
+            e1.setOption(I5E01Apu.OPT_NONLINEAR_MIXER, 1);
+            e2 = new I5E01Dmc();
+            e2.setOption(I5E01Dmc.OPT_NONLINEAR_MIXER, 1);
+            e2.setMemory(this::readDMC);
+            e2.setApu(e1);
+        }
         for (int i = 0; i < 5; i++) {
             isMuted[i] = false;
             chan[i] = new Channel(true);
