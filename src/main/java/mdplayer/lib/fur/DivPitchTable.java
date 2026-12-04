@@ -92,7 +92,7 @@ public class DivPitchTable {
         if (period) {
             while (shift < 14) {
                 int nbase = (shift - 4) * 12;
-                double fbase = (tuning * 0.0625) * Math.pow(2.0, (float) (nbase + 3) / 12.0f);
+                double fbase = (tuning * 0.0625) * Math.pow(2.0, (float) (nbase + 3) / 12.0); // float over double, as furnace
                 int bf = cround((clock / fbase) / divider);
                 if (bf <= maximum) break;
                 shift++;
@@ -100,7 +100,7 @@ public class DivPitchTable {
         } else {
             while (shift > 0) {
                 int nbase = (shift - 5) * 12;
-                double fbase = tuning * Math.pow(2.0, (float) (nbase + 3) / 12.0f);
+                double fbase = tuning * Math.pow(2.0, (float) (nbase + 3) / 12.0); // float over double, as furnace
                 int bf = cround(fbase * (divider / clock));
                 if (bf <= maximum) break;
                 shift--;
@@ -109,7 +109,7 @@ public class DivPitchTable {
 
         for (int i = 0; i <= 12; i++) {
             int nbase = i + (shift - 5) * 12;
-            double fbase = (period ? (tuning * 0.0625) : tuning) * Math.pow(2.0, (float) (nbase + 3) / 12.0f);
+            double fbase = (period ? (tuning * 0.0625) : tuning) * Math.pow(2.0, (float) (nbase + 3) / 12.0); // float over double, as furnace
             pitch[i] = period ? cround((clock / fbase) / divider) : cround(fbase * (divider / clock));
         }
         for (int i = 0; i < 12; i++) {

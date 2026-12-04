@@ -45,7 +45,7 @@ public class VgmExport {
      */
     static final java.util.Set<DivSystem> EXTENDED = java.util.EnumSet.of(DivSystem.BUBSYS_WSG, DivSystem.MSM5232,
             DivSystem.VRC6, DivSystem.N163, DivSystem.MMC5, DivSystem.C64_6581, DivSystem.C64_8580, DivSystem.SNES,
-            DivSystem.AMIGA, DivSystem.ESFM, DivSystem.VERA);
+            DivSystem.AMIGA, DivSystem.ESFM, DivSystem.VERA, DivSystem.SOUND_UNIT);
 
     /** @return the {@link VgmExt} type mdplayer plays a system as, 0 for none */
     static int extTypeOf(DivSystem sys) {
@@ -59,6 +59,7 @@ public class VgmExport {
             case AMIGA -> VgmExt.AMIGA;
             case ESFM -> VgmExt.ESFM;
             case VERA -> VgmExt.VERA;
+            case SOUND_UNIT -> VgmExt.SOUND_UNIT;
             default -> 0;
         };
     }
@@ -623,9 +624,9 @@ public class VgmExport {
                         writeES5506[0] = d;
                     }
                     break;
-                case VRC6, N163, MMC5, C64_6581, C64_8580, SNES, AMIGA, ESFM, VERA: {
+                case VRC6, N163, MMC5, C64_6581, C64_8580, SNES, AMIGA, ESFM, VERA, SOUND_UNIT: {
                     int t = extTypeOf(sys);
-                    boolean hasRam = sys == DivSystem.SNES || sys == DivSystem.AMIGA || sys == DivSystem.VERA;
+                    boolean hasRam = sys == DivSystem.SNES || sys == DivSystem.AMIGA || sys == DivSystem.VERA || sys == DivSystem.SOUND_UNIT;
                     if (extClock[t] == 0) {
                         extClock[t] = d.chipClock;
                         willExport[i] = true;
@@ -1087,6 +1088,11 @@ public class VgmExport {
             if (x != null && x.getSampleMemUsage(0) > 0) {
                 // the samples the chip feeds its fifo from
                 extRamBlock(VgmExt.VERA, i == 1, 0, x.getSampleMem(0), 0, x.getSampleMemUsage(0));
+            }
+            x = extRam[VgmExt.SOUND_UNIT][i];
+            if (x != null && x.getSampleMemUsage(0) > 0) {
+                // the sample memory
+                extRamBlock(VgmExt.SOUND_UNIT, i == 1, 0, x.getSampleMem(0), 0, x.getSampleMemUsage(0));
             }
         }
         for (int i = 0; i < 2; i++) {
@@ -1723,7 +1729,7 @@ public class VgmExport {
                 w.writeS_BE(addr & 0xfffe);
                 w.writeC(val & 0xff);
                 break;
-            case VRC6, N163, MMC5, C64_6581, C64_8580, ESFM, VERA:
+            case VRC6, N163, MMC5, C64_6581, C64_8580, ESFM, VERA, SOUND_UNIT:
                 w.writeC(VgmExt.CMD);
                 w.writeC((isSecond ? 0x80 : 0) | extTypeOf(sys));
                 w.writeS_BE(addr & 0xffff);

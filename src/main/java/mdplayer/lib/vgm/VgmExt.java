@@ -94,6 +94,16 @@ public final class VgmExt {
     /** see {@link #VERA}: bit 0 16 bit, bit 1 loops, starting the feed; bit 7 stops it */
     public static final int VERA_FEED_CTRL = 0x118;
 
+    /**
+     * tildearrow's Sound Unit: the registers 0x00..0xff (32 a channel, the C struct's bytes), clock
+     * 1.236 MHz (a sample is clock / 4), the sample memory by data block. the pseudo register
+     * {@link #SU_CONFIG} sets the memory size and the PDM output and resets the chip
+     */
+    public static final int SOUND_UNIT = 10;
+
+    /** see {@link #SOUND_UNIT}: bit 0 64 KiB of sample memory (else 8), bit 1 PDM; resets the registers */
+    public static final int SU_CONFIG = 0x100;
+
     /** the most chip ram an Amiga has */
     public static final int AMIGA_RAM_SIZE = 1 << 21;
 
@@ -109,6 +119,7 @@ public final class VgmExt {
             case AMIGA -> "Paula";
             case ESFM -> "ESFM";
             case VERA -> "VERA";
+            case SOUND_UNIT -> "SoundUnit";
             default -> "EXT" + type;
         };
     }

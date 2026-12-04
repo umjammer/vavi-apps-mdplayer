@@ -70,3 +70,4 @@ mdplayer.chips.SpcSoundChip
 mdplayer.chips.PaulaSoundChip
 mdplayer.chips.EsfmSoundChip
 mdplayer.chips.VeraSoundChip
+mdplayer.chips.SoundUnitSoundChip

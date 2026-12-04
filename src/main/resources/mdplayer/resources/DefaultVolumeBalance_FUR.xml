@@ -70,6 +70,7 @@
    <PaulaSoundVolume>17</PaulaSoundVolume>
    <ESFMSoundVolume>16</ESFMSoundVolume>
    <VERASoundVolume>14</VERASoundVolume>
+   <SoundUnitSoundVolume>3</SoundUnitSoundVolume>
    <VsuVolume>-12</VsuVolume>
    <GigatronVolume>0</GigatronVolume>
    <PokeyVolume>-21</PokeyVolume>

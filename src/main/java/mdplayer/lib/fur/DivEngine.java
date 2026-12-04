@@ -215,7 +215,7 @@ public class DivEngine {
         if (song.compatFlags.linearPitch != 0) {
             return note << 7;
         }
-        double base = (period ? (song.tuning * 0.0625) : song.tuning) * Math.pow(2.0, (float) (note - 60 + 3) / 12.0f);
+        double base = (period ? (song.tuning * 0.0625) : song.tuning) * Math.pow(2.0, (float) (note - 60 + 3) / 12.0);
         return period ? (clock / base) / divider : base * (divider / clock);
     }
 

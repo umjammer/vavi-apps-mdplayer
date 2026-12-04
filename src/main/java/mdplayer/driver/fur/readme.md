@@ -17,7 +17,7 @@ into `mdplayer.lib.fur`.
 
 ## systems
 
-played (62), each checked against a furnace render or furnace's own VGM, see below
+played (63), each checked against a furnace render or furnace's own VGM, see below
 
 | family   | systems                                                                         |
 |----------|---------------------------------------------------------------------------------|
@@ -27,7 +27,7 @@ played (62), each checked against a furnace render or furnace's own VGM, see bel
 | PSG      | SN76489, T6W28, AY-3-8910, AY8930, SAA1099, POKEY                               |
 | PSG (ext) | SID 6581, SID 8580, MSM5232, VERA (Commander X16, PSG and PCM)               |
 | wave     | Game Boy, PC Engine, NES, FDS, SCC, SCC+, WonderSwan, Virtual Boy               |
-| wave (ext) | VRC6, N163, MMC5, Bubble System (K005289)                                     |
+| wave (ext) | VRC6, N163, MMC5, Bubble System (K005289), Sound Unit (tildearrow)          |
 | PCM      | SegaPCM, RF5C68, MSM6258, MSM6295, GA20, K053260, X1-010, C140, C219, YMZ280B, MultiPCM, QSound |
 | PCM (ext) | SNES (S-DSP), Amiga (Paula)                                                   |
 
@@ -41,7 +41,7 @@ ported, not played
 
 not played (no VGM form, no emulator here): Lynx, TIA, SID2, SID3, GBA, NDS, PET, VIC-20, TED,
 PV-1000, Dave, PCM DAC, K007232, Namco WSG/C15/C30, µPD1771C, PC Speaker, Pokémon Mini, Pong,
-PowerNoise, SM8521, Supervision, YMU759, ZX beeper, Sound Unit, Bifurcator, 5E01, Dummy
+PowerNoise, SM8521, Supervision, YMU759, ZX beeper, Bifurcator, 5E01, Dummy
 
 ## VGM extension
 
@@ -52,7 +52,7 @@ mdplayer reads; other players skip the unknown command and data block and play t
   volume table: `u8 count`, then per chip `u8 type, u32 clock` (bit 30: a second chip)
 * write: `E2 tt aa aa dd`, type `tt` (bit 7: second chip), a 16-bit big-endian address, the data
 * ram: data block type `0xDF`, `u8 type, u32 start, data`
-* types: 1 VRC6, 2 N163, 3 MMC5, 4 SID 6581, 5 SID 8580, 6 SNES, 7 Amiga, 8 ESFM, 9 VERA
+* types: 1 VRC6, 2 N163, 3 MMC5, 4 SID 6581, 5 SID 8580, 6 SNES, 7 Amiga, 8 ESFM, 9 VERA, 10 Sound Unit
 
 addresses are the chip's own: the cartridge's for VRC6 (0x9000..), N163 (0x4800/0xf800) and MMC5
 (0x5000..), the SID's 0..0x18. the SNES writes `(delay << 8) | register`: furnace lets one DSP write
@@ -83,10 +83,16 @@ samples go as one data block and a note says which to feed with pseudo registers
 and loop end (4 × 32 bit), 0x118 start (bit 0 16 bit, bit 1 loop) or stop (bit 7). `VeraSoundInst`
 feeds the FIFO from them as `acquire()` does
 
+the Sound Unit writes its 256 register bytes (32 a channel, the C struct's layout; the chip itself moves
+some of them: the sweeps, the PCM position, the mix into IL1/IL2). its sample memory (8 or 64 KiB, the
+echo buffer at its top) goes as a data block; the pseudo register 0x100 sets the size (bit 0) and the
+PDM output (bit 1) and resets the chip. it runs at clock / 4 (309 kHz), so `SoundUnitSoundInst`
+averages the chip samples that fall in each output sample
+
 the emulators: nsfplay's VRC6, N163 and MMC5 from mdsound (`NpSoundInst`), reSID from the SID driver
 (`SidSoundInst`), libgme's `SpcDsp` from vavi-sound-emu (`SpcSoundInst`), ESFMu (`lib/esfm`, `EsfmSoundInst`, LGPL-2.1-or-later, ported
 in its native mode only: furnace never leaves it), the x16 emulator's `vera_psg.c`/`vera_pcm.c` (`lib/vera`,
-`VeraSoundInst`, BSD-2-Clause), and Paula from
+`VeraSoundInst`, BSD-2-Clause), furnace's own `su.cpp` (`lib/su`, `SoundUnitSoundInst`, MIT), and Paula from
 [AmiJa](https://github.com/zolfrik/amija-amiga-emulator) (`lib/amiga`, `PaulaSoundInst`). AmiJa is not
 on maven, so its `Paula` (the audio channels' state machine unchanged, the disk, UART, pots and CPU
 interrupts cut) and `BlepMixer` are copied in, GPL-3.0-or-later; `AmigaAudio` stands in for Agnus:
@@ -127,6 +133,12 @@ per system, with furnace's own WAV renders as the reference
   so ours is high-passed too): the chip run 0.993, Identity_Believer (PCM) 0.996, the others 0.72 ..
   0.89, their level within 0.5 dB of furnace's second by second; where it isn't, two channels play the
   same pitch and their sum follows their phase, which the 44.1 kHz timing of a VGM moves
+* Sound Unit likewise (type 10): the chip run and the 9 demos (8 in specs2, one multichip) write the
+  same registers as furnace up to the song's end, and the Java core matches furnace's `su.cpp` sample
+  for sample on all 10. against furnace's renders: the chip run 0.9999 at the same level, atmosphere
+  0.997, rastaline_dub 0.999, Tim_Follin 0.997, thick bass test 0.989. its diff found the pitch
+  tables built with `(float) n / 12.0f` where furnace divides by a double `12.0`: one note in
+  atmosphere came out 1 off; fixed in `DivPitchTable` and `DivEngine`, the other demos unchanged
 * `FurDriverTest#play` plays each through mdplayer itself: sound, fmdsp channels and key-ons
   (`-Dfur.files=a.fur,b.fur`)
 

@@ -113,6 +113,7 @@ public final class Platforms {
         platforms.put(DivSystem.ES5506, PlatformES5506::new);
         platforms.put(DivSystem.ESFM, PlatformESFM::new);
         platforms.put(DivSystem.VERA, PlatformVERA::new);
+        platforms.put(DivSystem.SOUND_UNIT, PlatformSoundUnit::new);
         platforms.put(DivSystem.YM2612, PlatformGenesis::new);
         platforms.put(DivSystem.YM2612_DUALPCM, () -> {
             PlatformGenesis g = new PlatformGenesis();
