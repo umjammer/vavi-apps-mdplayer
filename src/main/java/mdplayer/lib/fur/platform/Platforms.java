@@ -98,6 +98,7 @@ public final class Platforms {
         opl(DivSystem.Y8950_DRUMS, 8950, true);
         opl(DivSystem.OPL4, 4, false);
         opl(DivSystem.OPL4_DRUMS, 4, true);
+        opl(DivSystem.YMU759, 759, false);
         platforms.put(DivSystem.SEGAPCM, PlatformSegaPCM::new);
         platforms.put(DivSystem.RF5C68, PlatformRF5C68::new);
         platforms.put(DivSystem.MSM6295, PlatformMSM6295::new);
@@ -141,6 +142,8 @@ public final class Platforms {
         platforms.put(DivSystem.SM8521, PlatformSM8521::new);
         platforms.put(DivSystem.BIFURCATOR, PlatformBifurcator::new);
         platforms.put(DivSystem.PV1000, PlatformPV1000::new);
+        platforms.put(DivSystem.PONG, PlatformPong::new);
+        platforms.put(DivSystem.UPD1771C, PlatformSCV::new);
         platforms.put(DivSystem.TIA, PlatformTIA::new);
         platforms.put(DivSystem.NAMCO, () -> new PlatformNamcoWSG(1));
         platforms.put(DivSystem.NAMCO_POLEPOS, () -> new PlatformNamcoWSG(2));

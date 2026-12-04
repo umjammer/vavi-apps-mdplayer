@@ -19,6 +19,7 @@ import mdplayer.lib.fur.DivEngine;
 import mdplayer.lib.fur.DivInstrument;
 import mdplayer.lib.fur.DivMacroInt;
 import mdplayer.lib.fur.DivPitchTable;
+import mdplayer.lib.fur.DivSample;
 import mdplayer.lib.fur.SharedChannel;
 
 import static mdplayer.lib.fur.DivEngine.NOTE_NULL;
@@ -27,8 +28,10 @@ import static mdplayer.lib.fur.DivEngine.NOTE_NULL;
 /**
  * AY-3-8910 / YM2149 / Sunsoft 5B / AY8914 (port of platform/ay.cpp).
  * <p>
- * The sample (DAC) and timer effect modes run in furnace's audio callback, not on ticks, so a
- * VGM export without "direct stream" has none of them - nor has this.
+ * Plays on furnace's own core ({@link mdplayer.lib.ay.Ay8910}) through {@link #acquireDirect}, which also
+ * runs the sample (DAC) and timer effect (TFX) modes: they write the volume register from the audio
+ * callback, not on ticks, so a VGM (furnace's own export too) has none of them. An AY inside an OPN
+ * (ext mode) still goes as VGM.
  */
 public class PlatformAY8910 extends DivDispatch {
 
@@ -60,8 +63,9 @@ public class PlatformAY8910 extends DivDispatch {
         final PSGMode nextPSGMode = new PSGMode(1);
         int dacSample = -1;
         boolean dacSetPos;
-        int dacPos;
-        int tfxOffset = 1, tfxDen = 1, tfxNum = 1, tfxMode, tfxLowBound;
+        int dacPos, dacRate, dacPeriod, dacOut;
+        int tfxOffset = 1, tfxDen = 1, tfxNum = 1, tfxMode, tfxLowBound, tfxPeriod, tfxOut;
+        float tfxCounter;
         int autoEnvNum, autoEnvDen;
         int fixedFreq;
 
@@ -112,9 +116,223 @@ public class PlatformAY8910 extends DivDispatch {
         if (!skipRegisterWrites) pendingWrites[a] = v;
     }
 
-    /** writes a register now */
+    /** writes a register now: queued for the chip when it plays here (not while a VGM is made), and dumped */
     protected void immWrite(int a, int v) {
+        if (!skipRegisterWrites && !dumpWrites && !extMode) writes.add(new int[] {regRemap(a), v & 0xff});
         if (!skipRegisterWrites && dumpWrites) addWrite(regRemap(a), v & 0xff);
+    }
+
+    /** furnace's (MAME's) chip of the chip type */
+    private mdplayer.lib.ay.Ay8910 ay;
+    private int stereoSep;
+    /** the writes the chip is yet to get: register (the 8914's numbering on one), value */
+    private final java.util.ArrayDeque<int[]> writes = new java.util.ArrayDeque<>();
+    private final short[] ayBuf = new short[3];
+    private final int[] lastOut = new int[2];
+
+    @Override
+    public boolean hasAcquire() {
+        return !extMode;
+    }
+
+    @Override
+    public boolean hasAcquireDirect() {
+        return !extMode;
+    }
+
+    /** furnace's core plays it, not the VGM's AY (which levels and steps it otherwise) */
+    @Override
+    public boolean preferDirect() {
+        return !extMode;
+    }
+
+    /** pow(i / 255, 0.36) * 15, rounded */
+    private static final int[] DAC_LOG_TABLE_AY = new int[256];
+
+    static {
+        for (int i = 0; i < 256; i++) DAC_LOG_TABLE_AY[i] = (int) Math.round(Math.pow(i / 255.0, 0.36) * 15.0);
+    }
+
+    /** runDAC(): a sample channel's volume register, at the sample's rate */
+    private void runDAC(int runRate, int advance) {
+        if (runRate == 0) runRate = rate; // dacRate, MAME's core
+        for (int i = 0; i < 3; i++) {
+            Channel c = chan[i];
+            if (c.active && (c.curPSGMode.val & 8) != 0 && c.dacSample != -1) {
+                c.dacPeriod += c.dacRate * advance;
+                boolean end = false, changed = false;
+                int prevOut = c.dacOut;
+                while (c.dacPeriod >= runRate && !end) {
+                    DivSample s = parent.getSample(c.dacSample);
+                    if (s.samples <= 0 || c.dacPos < 0 || c.dacPos >= s.samples) {
+                        c.dacSample = -1;
+                        immWrite(0x08 + i, 0);
+                        end = true;
+                        break;
+                    }
+                    int dacData = DAC_LOG_TABLE_AY[(s.data8()[c.dacPos] ^ 0x80) & 0xff];
+                    c.dacOut = c.active && !isMuted[i] ? Math.max(0, dacData - (15 - c.outVol)) : 0;
+                    if (prevOut != c.dacOut) {
+                        prevOut = c.dacOut;
+                        changed = true;
+                    }
+                    c.dacPos++;
+                    if (s.isLoopable() && c.dacPos >= s.loopEnd) {
+                        c.dacPos = s.loopStart;
+                    } else if (c.dacPos >= s.samples) {
+                        c.dacSample = -1;
+                        end = true;
+                        break;
+                    }
+                    c.dacPeriod -= runRate;
+                }
+                if (changed && !end) {
+                    if (!isMuted[i]) immWrite(0x08 + i, c.dacOut);
+                }
+            }
+        }
+    }
+
+    /** runTFX(): the timer effects (pwm, syncbuzzer), at the timer's period */
+    private void runTFX(int runRate, int advance) {
+        float counterRatio = advance;
+        if (runRate != 0) counterRatio = (float) ((double) rate / (double) runRate);
+        for (int i = 0; i < 3; i++) {
+            Channel c = chan[i];
+            if (c.active && (c.curPSGMode.val & 16) != 0 && (c.curPSGMode.val & 8) == 0) {
+                if (c.tfxMode == -1 && !isMuted[i]) {
+                    if (intellivision && c.curPSGMode.getEnvelope() != 0) {
+                        immWrite(0x08 + i, (c.outVol & 0xc) << 2);
+                    } else {
+                        immWrite(0x08 + i, (c.outVol & 15) | (c.curPSGMode.getEnvelope() << 2));
+                    }
+                    continue;
+                }
+                c.tfxCounter += counterRatio;
+                if (c.tfxCounter >= c.tfxPeriod) {
+                    c.tfxCounter -= c.tfxPeriod;
+                    switch (c.tfxMode) {
+                        case 0 -> c.tfxOut ^= 1;
+                        case 1 -> {
+                            if (!isMuted[i]) {
+                                if (intellivision && c.curPSGMode.getEnvelope() != 0) {
+                                    immWrite(0x08 + i, (c.outVol & 0xc) << 2);
+                                } else {
+                                    immWrite(0x08 + i, (c.outVol & 15) | (c.curPSGMode.getEnvelope() << 2));
+                                }
+                            }
+                            immWrite(0xd, ayEnvMode);
+                        }
+                        default -> {
+                        }
+                    }
+                }
+                if (c.tfxMode == 0) {
+                    int output = c.tfxOut != 0 ? c.outVol : (c.tfxLowBound - (15 - c.outVol));
+                    output = output <= 0 ? 0 : output;
+                    output = output >= 15 ? 15 : output;
+                    output &= 15;
+                    if (!isMuted[i]) immWrite(0x08 + i, output | (c.curPSGMode.getEnvelope() << 2));
+                }
+            }
+            int timerPeriod = c.tfxNum > 0 ? c.freq * c.tfxDen / c.tfxNum : c.freq * c.tfxDen;
+            if (c.tfxNum > 0 && c.tfxDen > 0) c.tfxPeriod = timerPeriod + c.tfxOffset;
+            if (clockSel || sunsoft) c.tfxPeriod = c.tfxPeriod * 2;
+        }
+    }
+
+    /** checkWrites() */
+    private void checkWrites() {
+        while (!writes.isEmpty()) {
+            int[] w = writes.poll();
+            if (ay.isAy8914()) {
+                ay.write8914(w[0], w[1]);
+            } else {
+                ay.addressW(w[0]);
+                ay.dataW(w[1]);
+            }
+        }
+    }
+
+    /**
+     * acquire_mame(): the chip in steps to its next edge, a step of 1 while writes wait. furnace's DAC and
+     * TFX (sample and timer effects) are not ported, so neither bounds a step here.
+     */
+    @Override
+    public void acquireDirect(DeltaSink bb, int len) {
+        for (int i = 0; i < len; i++) {
+            int advance = len - i;
+            boolean careAboutEnv = false, careAboutNoise = false;
+            if (!writes.isEmpty()) {
+                advance = 1;
+            } else {
+                for (int j = 0; j < 3; j++) {
+                    mdplayer.lib.ay.Ay8910.Tone t = ay.tone[j];
+                    if (!ay.toneEnable(j) && t.volume != 0) {
+                        int period = Math.max(1, t.period) * (ay.stepMul << 1);
+                        int remain = (period - t.count) >> 1;
+                        if (remain < advance) advance = remain;
+                    }
+                    if (!ay.noiseEnable(j) && t.volume != 0) careAboutNoise = true;
+                    if ((t.volume & 16) != 0) careAboutEnv = true;
+                    Channel c = chan[j];
+                    if (c.active && (c.curPSGMode.val & 8) != 0 && c.dacSample != -1) {
+                        if (c.dacRate <= 0) continue;
+                        int remainTime = (rate - c.dacPeriod + c.dacRate - 1) / c.dacRate;
+                        if (remainTime < advance) advance = remainTime;
+                    }
+                    if (c.active && (c.curPSGMode.val & 16) != 0 && (c.curPSGMode.val & 8) == 0 && c.tfxMode != -1) {
+                        int remainTime = (int) (c.tfxPeriod - c.tfxCounter);
+                        if (remainTime < advance) advance = remainTime;
+                    }
+                    if (advance <= 1) break;
+                }
+                if (careAboutEnv) {
+                    mdplayer.lib.ay.Ay8910.Envelope e = ay.envelope[0];
+                    if (e.holding == 0) {
+                        int periodEnv = Math.max(1, e.period) * ay.envStepMul;
+                        int remainEnv = periodEnv - e.count;
+                        if (remainEnv < advance) advance = remainEnv;
+                    }
+                }
+                if (careAboutNoise) {
+                    int noisePeriod = ay.noisePeriod() * ay.stepMul;
+                    int noiseRemain = noisePeriod - ay.countNoise;
+                    if (noiseRemain < advance) advance = noiseRemain;
+                }
+            }
+            if (advance < 1) advance = 1;
+            runDAC(0, advance);
+            runTFX(0, advance);
+            checkWrites();
+            ay.soundStreamUpdate(ayBuf, advance);
+            i += advance - 1;
+            if (sunsoft) {
+                if (lastOut[0] != ayBuf[0]) {
+                    bb.delta(0, i, ayBuf[0] - lastOut[0]);
+                    bb.delta(1, i, ayBuf[0] - lastOut[0]);
+                    lastOut[0] = ayBuf[0];
+                }
+            } else if (stereo) {
+                int out0 = ayBuf[0] + ayBuf[1] + ((ayBuf[2] * stereoSep) >> 8);
+                int out1 = ((ayBuf[0] * stereoSep) >> 8) + ayBuf[1] + ayBuf[2];
+                if (lastOut[0] != out0) {
+                    bb.delta(0, i, out0 - lastOut[0]);
+                    lastOut[0] = out0;
+                }
+                if (lastOut[1] != out1) {
+                    bb.delta(1, i, out1 - lastOut[1]);
+                    lastOut[1] = out1;
+                }
+            } else {
+                int out = ayBuf[0] + ayBuf[1] + ayBuf[2];
+                if (lastOut[0] != out) {
+                    bb.delta(0, i, out - lastOut[0]);
+                    bb.delta(1, i, out - lastOut[0]);
+                    lastOut[0] = out;
+                }
+            }
+        }
     }
 
     private void writeVol(int i, int vol, PSGMode mode) {
@@ -189,6 +407,8 @@ public class PlatformAY8910 extends DivDispatch {
             }
             if (c.std.phaseReset.had) {
                 if (c.std.phaseReset.val == 1) {
+                    c.tfxCounter = 0;
+                    c.tfxOut = 0;
                     if ((c.nextPSGMode.val & 8) != 0) {
                         if (c.dacSample < 0 || c.dacSample >= parent.song.sample.size()) {
                             if (dumpWrites) {
@@ -199,6 +419,7 @@ public class PlatformAY8910 extends DivDispatch {
                             } else {
                                 c.dacPos = 0;
                             }
+                            c.dacPeriod = 0;
                             c.keyOn = true;
                         }
                     }
@@ -255,6 +476,14 @@ public class PlatformAY8910 extends DivDispatch {
             }
             if (c.freqChanged || c.keyOn || c.keyOff) {
                 c.freq = c.calcFreq();
+                if ((c.curPSGMode.val & 8) != 0) {
+                    double off = 1.0;
+                    if (c.dacSample >= 0 && c.dacSample < parent.song.sample.size()) {
+                        DivSample s = parent.getSample(c.dacSample);
+                        off = s.centerRate < 1 ? 1.0 : parent.getCenterRate() / (double) s.centerRate;
+                    }
+                    c.dacRate = (int) (((double) rate * ((sunsoft || clockSel) ? 8.0 : 16.0)) / Math.max(1, off * c.freq));
+                }
                 if (!c.rawFreq) {
                     if (c.freq < 0) c.freq = 0;
                     if (c.freq > 4095) c.freq = 4095;
@@ -348,6 +577,7 @@ public class PlatformAY8910 extends DivDispatch {
                     } else {
                         ch.dacPos = 0;
                     }
+                    ch.dacPeriod = 0;
                     if (value != NOTE_NULL) {
                         ch.baseFreq = ch.calcBaseFreq(value);
                         ch.freqChanged = true;
@@ -561,7 +791,7 @@ public class PlatformAY8910 extends DivDispatch {
         if (isMuted[ch]) {
             rWriteP(0x08 + ch, 0);
         } else if (c.active && (c.nextPSGMode.val & 8) != 0) {
-            rWriteP(0x08 + ch, 0);
+            rWriteP(0x08 + ch, c.dacOut);
         } else if (intellivision && c.nextPSGMode.getEnvelope() != 0 && c.active) {
             rWriteP(0x08 + ch, (c.vol & 0xc) << 2);
         } else if (c.active) {
@@ -611,6 +841,8 @@ public class PlatformAY8910 extends DivDispatch {
 
     @Override
     public void reset() {
+        writes.clear();
+        if (ay != null) ay.deviceReset();
         for (int i = 0; i < 3; i++) {
             chan[i] = new Channel(parent.song.compatFlags.linearPitch != 0);
             chan[i].pitchTable = pitchTable;
@@ -626,6 +858,8 @@ public class PlatformAY8910 extends DivDispatch {
         ayEnvMode = 0;
         ayEnvSlide = 0;
         ayEnvSlideLow = 0;
+        lastOut[0] = 0;
+        lastOut[1] = 0;
         ioPortA = false;
         ioPortB = false;
         portAVal = 0;
@@ -746,9 +980,15 @@ public class PlatformAY8910 extends DivDispatch {
                 clockSel = false;
             }
         }
+        if (!extMode) {
+            ay = mdplayer.lib.ay.Ay8910.of(flags.getInt("chipType", 0), clockSel);
+            ay.deviceStart();
+            ay.deviceReset();
+        }
         rate = chipClock / 8;
 
         stereo = flags.getBool("stereo", false);
+        stereoSep = flags.getInt("stereoSep", 0) & 255;
 
         notifyPitchTable(-1);
     }

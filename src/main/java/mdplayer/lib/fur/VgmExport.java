@@ -340,7 +340,7 @@ public class VgmExport {
             DivDispatch d = e.dispatches[i];
             DivSysDef def = DivSysDef.get(sys);
             if (d instanceof DivEngine.DummyDispatch || def == null
-                    || ((def.vgmVersion == 0 || def.vgmVersion > version) && !EXTENDED.contains(sys))) {
+                    || ((def.vgmVersion == 0 || def.vgmVersion > version) && !EXTENDED.contains(sys) && sys != DivSystem.YMU759)) {
                 if (!d.hasAcquire()) result.unsupported.add(sys);
                 continue;
             }
@@ -349,19 +349,13 @@ public class VgmExport {
             switch (sys) {
                 case SMS:
                     if (hasSN == 0) {
-                        hasSN = d.chipClock;
+                        int chipType = song.systemFlags[i].getInt("chipType", 0);
+                        hasSN = snClock(d.chipClock, chipType);
                         chipVol(chipVol, chipVolSum, chipAccounting, vol, 0, 4.0, false);
                         willExport[i] = true;
-                        switch (song.systemFlags[i].getInt("chipType", 0)) {
-                            case 1, 2 -> {
-                                snNoiseConfig = 3;
-                                snNoiseSize = 15;
-                            }
-                            default -> {
-                                snNoiseConfig = 9;
-                                snNoiseSize = 16;
-                            }
-                        }
+                        int[] noise = snNoise(chipType);
+                        snNoiseConfig = noise[0];
+                        snNoiseSize = noise[1];
                     } else if ((hasSN & 0x40000000) == 0) {
                         isSecond[i] = true;
                         willExport[i] = true;
@@ -717,7 +711,7 @@ public class VgmExport {
                         hasOPL2 |= 0x40000000;
                     }
                     break;
-                case OPL3, OPL3_DRUMS:
+                case OPL3, OPL3_DRUMS, YMU759: // furnace's YMU759 is an OPL3
                     if (hasOPL3 == 0) {
                         hasOPL3 = d.chipClock;
                         chipVol(chipVol, chipVolSum, chipAccounting, vol, 12, 1.0, false);
@@ -1239,6 +1233,18 @@ public class VgmExport {
         boolean done = false;
         int songTick = 0;
         List<DelayedWrite> sortedWrites = new ArrayList<>();
+        // the loop trail: past the loop's end until every channel that played a note has played one again,
+        // the loop moving on as many ticks (furnace's automatic trailing ticks)
+        boolean trailing = false, beenOneLoopAlready = false;
+        int countDown = 1;
+        int loopTickSong = -1;
+        List<Integer> tickPos = new ArrayList<>();
+        List<Long> tickSample = new ArrayList<>();
+        for (int i = 0; i < song.chans; i++) {
+            if (!willExport[song.dispatchOfChan[i]]) continue;
+            e.chan[i].wentThroughNote = false;
+            e.chan[i].goneThroughNote = false;
+        }
 
         while (!done) {
             if (loopPos == -1 && !alreadyWroteLoop) {
@@ -1253,7 +1259,31 @@ public class VgmExport {
                 logger.log(Level.WARNING, "song neither loops nor stops, cut at %d ticks".formatted(MAX_TICKS));
                 done = true;
             }
+            tickPos.add(w.tell());
+            tickSample.add(tickCount);
             if (e.nextTick(false, true)) {
+                if (trailing) beenOneLoopAlready = true;
+                trailing = true;
+                for (int i = 0; i < song.chans; i++) {
+                    if (!willExport[song.dispatchOfChan[i]]) continue;
+                    e.chan[i].wentThroughNote = false;
+                }
+            }
+            if (trailing) {
+                boolean stillHaveTo = false;
+                for (int i = 0; i < song.chans; i++) {
+                    if (!willExport[song.dispatchOfChan[i]]) continue;
+                    if (!e.chan[i].goneThroughNote) continue;
+                    if (!e.chan[i].wentThroughNote) {
+                        stillHaveTo = true;
+                        break;
+                    }
+                }
+                if (!stillHaveTo) countDown = 0;
+                if (song.compatFlags.loopModality != 2) countDown = 0;
+                if (countDown > 0 && !beenOneLoopAlready) loopTickSong++;
+            }
+            if (countDown <= 0 || !e.isPlaying() || beenOneLoopAlready) {
                 done = true;
                 for (int i = 0; i < streamID; i++) {
                     w.writeC(0x94);
@@ -1344,8 +1374,19 @@ public class VgmExport {
                 alreadyWroteLoop = true;
                 loopPos = w.tell();
                 loopTick = tickCount;
-                timeline.loopTick = timeline.size();
+                loopTickSong = songTick;
             }
+        }
+        if (loopPos != -1 && loopTickSong >= 0) {
+            // the trail moved the loop on
+            if (loopTickSong < tickPos.size()) {
+                loopPos = tickPos.get(loopTickSong);
+                loopTick = tickSample.get(loopTickSong);
+            } else if (loopTickSong > tickPos.size()) {
+                logger.log(Level.WARNING, "loopTickSong out of range! %d>%d".formatted(loopTickSong, tickPos.size()));
+                loopPos = -1;
+            }
+            timeline.loopTick = loopPos == -1 ? -1 : Math.min(loopTickSong, timeline.size() - 1);
         }
         w.writeC(0x66);
 
@@ -1437,6 +1478,29 @@ public class VgmExport {
         int avail = mem == null ? 0 : Math.clamp(mem.length - off, 0, len);
         if (avail > 0) w.write(mem, off, avail);
         for (int j = avail; j < len; j++) w.writeC(0);
+    }
+
+    /**
+     * the clock of an SN76489 that steps as a furnace SMS chip type does: SN94624 and SN76494 step every 2
+     * clocks (sms.cpp divider 2), the rest every 16, the VGM's SN76489. furnace's own export writes the
+     * clock as is, 3 octaves low for those two.
+     */
+    static int snClock(int chipClock, int chipType) {
+        return chipType == 8 || chipType == 9 ? chipClock * 8 : chipClock;
+    }
+
+    /**
+     * the VGM header's noise feedback and shift register width for a furnace SMS chip type: the taps and
+     * the feedback mask's width of furnace's (MAME's) sn76496 devices. furnace's own export knows only
+     * Sega's and the SN76489's.
+     */
+    static int[] snNoise(int chipType) {
+        return switch (chipType) {
+            case 1, 2, 8 -> new int[] {0x0003, 15}; // SN76489, TI+Atari, SN94624
+            case 4, 5, 9 -> new int[] {0x000C, 17}; // SN76489A, SN76496, SN76494
+            case 6, 7 -> new int[] {0x0022, 16}; // NCR 8496, Tandy PSSJ
+            default -> new int[] {0x0009, 16}; // Sega, Game Gear
+        };
     }
 
     private void streamSetup(int chipType, int port, int reg, int bank, int freq) {
@@ -1815,7 +1879,7 @@ public class VgmExport {
             case OPL2, OPL2_DRUMS:
                 w3(0x0a | baseAddr1, addr, val);
                 break;
-            case OPL3, OPL3_DRUMS:
+            case OPL3, OPL3_DRUMS, YMU759:
                 switch (addr >> 8) {
                     case 0 -> w3(0x0e | baseAddr1, addr, val);
                     case 1 -> w3(0x0f | baseAddr1, addr, val);

@@ -145,10 +145,18 @@ public class DirectRenderer {
             if (blipOut[i][0].length < cycles) blipOut[i] = new short[outs][cycles + 256];
             if (d.hasAcquireDirect() && bridge[i] == null) {
                 // the dispatch puts its level changes in blip_buf itself, at its clocks
+                // a call per export buffer piece, as furnace's: where a call ends changes where the chip steps
                 Blip[] bbs = blip[i];
-                if (n > 0) d.acquireDirect((o, time, delta) -> {
-                    if (o < outs) bbs[o].addDelta(time, delta);
-                }, n);
+                int at = 0;
+                for (int k = 0; k < pieceCount; k++) {
+                    int len = pieces[k];
+                    if (len <= 0) continue;
+                    int base = at;
+                    d.acquireDirect((o, time, delta) -> {
+                        if (o < outs) bbs[o].addDelta(base + time, delta);
+                    }, len);
+                    at += len;
+                }
             } else {
                 if (chipBuf[i][0].length < n) chipBuf[i] = new short[outs][n + 256];
                 if (bridge[i] != null) {
@@ -231,8 +239,13 @@ public class DirectRenderer {
      * whose output past the piece is left over for the next. a plain rate ratio would put register writes
      * a chip sample off now and then, which phase sensitive chips (a noise LFSR, hard sync) carry on.
      */
+    /** the chip samples of each export buffer piece of the last {@link #chipSamples} */
+    private int[] pieces = new int[8];
+    private int pieceCount;
+
     private int chipSamples(int i, int cycles) {
         int n = 0;
+        pieceCount = 0;
         long p = pos;
         int left = cycles;
         while (left > 0) {
@@ -254,6 +267,8 @@ public class DirectRenderer {
             avail[i] += (int) (off >>> TIME_BITS) - c;
             offset[i] = off & ((1L << TIME_BITS) - 1);
             n += total;
+            if (pieceCount == pieces.length) pieces = java.util.Arrays.copyOf(pieces, pieceCount * 2);
+            pieces[pieceCount++] = total;
         }
         return n;
     }

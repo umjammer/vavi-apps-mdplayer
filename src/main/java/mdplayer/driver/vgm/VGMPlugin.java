@@ -19,7 +19,6 @@ import mdsound.chips.Ym3438Const;
 import mdsound.instrument.C140Inst;
 import mdsound.instrument.C352Inst;
 import mdsound.instrument.MameAy8910Inst;
-import mdsound.instrument.Sn76496Inst;
 import mdsound.instrument.Ym2203Inst;
 import mdsound.instrument.Ym2608Inst;
 import mdsound.instrument.Ym2610Inst;
@@ -79,9 +78,8 @@ public class VGMPlugin extends BasePlugin<VgmDriver> {
                 chip.id = i;
                 chip.option = null;
                 chip.instrument = chipRegister.chip(Sn76489Chip.class).instrument(i);
-                if (chip.instrument instanceof Sn76496Inst) {
-                    chip.option = driverVirtual.vgm.sn76489Option;
-                }
+                // the header's noise, for either core (Sn76489Inst takes its feedback and width)
+                chip.option = driverVirtual.vgm.sn76489Option;
                 chip.samplingRate = setting.getOutputDevice().getSampleRate();
                 chip.volume = setting.getBalance().getVolume(MAIN_TAG, Sn76489Chip.class);
                 chip.clock = driverVirtual.vgm.sn76489ClockValue |

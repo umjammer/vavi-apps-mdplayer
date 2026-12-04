@@ -11,7 +11,6 @@ import java.util.function.Supplier;
 import mdplayer.instruments.SidSoundInst;
 import mdplayer.instruments.Vrc6SoundInst;
 import mdsound.Instrument;
-import mdsound.instrument.Ay8910Inst;
 import mdsound.instrument.Ay8930Inst;
 import mdsound.instrument.Sn76489Inst;
 import mdsound.instrument.Ym2151Inst;
@@ -71,18 +70,7 @@ public abstract class ChipBridge {
     public static ChipBridge of(DivSystem sys, DivDispatch d) {
         int clock = d.chipClock;
         return switch (sys) {
-            case SMS -> new Simple(new Sn76489Inst(), DirectRenderer.RATE, clock, 1f) {
-                @Override public void write(int addr, int val) {
-                    if (addr == 1) ((Sn76489Inst) inst).setPan(0, val); // GG stereo
-                    else if (addr == 0) inst.write(0, 0, 0, val);
-                }
-            };
             case T6W28 -> new T6W28(clock);
-            case AY8910 -> new Simple(new Ay8910Inst(), DirectRenderer.RATE, clock / 2, 1f) {
-                @Override public void write(int addr, int val) {
-                    if (addr < 0x10) inst.write(0, 0, addr, val);
-                }
-            };
             case AY8930 -> new Simple(new Ay8930Inst(), DirectRenderer.RATE, clock, 1f, false) {
                 @Override public void write(int addr, int val) {
                     if (addr < 0x100) inst.write(0, 0, addr, val);
@@ -105,7 +93,7 @@ public abstract class ChipBridge {
     /** whether a system has a bridge */
     public static boolean supports(DivSystem sys) {
         return switch (sys) {
-            case SMS, T6W28, AY8910, AY8930, YM2151, OPZ, OPLL, VRC6, C64_6581, C64_8580 -> true;
+            case T6W28, AY8930, YM2151, OPZ, OPLL, VRC6, C64_6581, C64_8580 -> true;
             default -> false;
         };
     }
@@ -169,8 +157,8 @@ public abstract class ChipBridge {
 
         private T6W28(Instrument inst, int clock) {
             // the core pairs a chip started with bit 31 with the one started just before it
-            super(inst, start(inst, 0, DirectRenderer.RATE, clock), 3.7f); // +11.4 dB to furnace's level
-            start(inst, 1, DirectRenderer.RATE, clock | 0x8000_0000);
+            super(inst, start(inst, 0, DirectRenderer.RATE, clock, 0x0003, 0, 15, 0), 3.7f); // +11.4 dB to furnace's level
+            start(inst, 1, DirectRenderer.RATE, clock | 0x8000_0000, 0x0003, 0, 15, 0); // the noise VgmExport gives the T6W28
         }
 
         @Override

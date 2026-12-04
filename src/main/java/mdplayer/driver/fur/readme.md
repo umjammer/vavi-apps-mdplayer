@@ -3,13 +3,18 @@
 Furnace (`.fur`) modules, ported from [furnace](https://github.com/tildearrow/furnace) dev260 (GPL-2.0)
 into `mdplayer.lib.fur`.
 
-* a module is not emulated directly: the ported engine (`DivEngine`) runs furnace's dispatches
-  (`lib/fur/platform/Platform*.java`, registered in `Platforms`) in register-dump mode, and the port of
-  furnace's own VGM export (`VgmExport`) writes a VGM, which `FurPlugin` (a `VGMPlugin`) plays
-* so only systems with a VGM form can play; the others are logged as "systems not played"
-  (furnace's `vgmVersion` in `SysDefs`, plus `VgmExport.EXTENDED`)
-* systems VGM has no form for, but which have an emulator in mdplayer or its libraries, go out in
-  mdplayer's own VGM extension, see below
+* the ported engine (`DivEngine`) runs furnace's dispatches (`lib/fur/platform/Platform*.java`,
+  registered in `Platforms`) in register-dump mode, and the port of furnace's own VGM export
+  (`VgmExport`) writes a VGM, which `FurPlugin` (a `VGMPlugin`) plays
+* a system VGM has no form for, but which mdplayer or its libraries can emulate, goes out in mdplayer's
+  own VGM extension, see below
+* a system with an emulator of its own (the dispatch's `acquire()`) plays direct: `DirectRenderer`
+  re-runs the engine in step with the VGM (a tick marker in the VGM each tick) and `FurDirectSoundInst`
+  plays its output, resampled by a port of furnace's blip_buf (`Blip`) as furnace's dispatch container
+  does. so do some that VGM could carry, where the VGM player's core is not furnace's
+  (`DivDispatch.preferDirect`): GB, NES, SNES, the TI chip types of the SMS system and AY8910
+* past VGM's two chips of a kind, a system without `acquire()` plays on an mdsound core of its own fed
+  its register dump (`ChipBridge`)
 * `VgmExport` also records a per-tick timeline of notes, volumes and instruments; `fmdsp/FurReader` shows
   furnace's channels from it (`DriverChannelsSource`), and hides the chip readers so a channel is not
   shown twice
@@ -17,31 +22,23 @@ into `mdplayer.lib.fur`.
 
 ## systems
 
-played (63), each checked against a furnace render or furnace's own VGM, see below
+every system furnace plays, checked against furnace's own render or its own VGM, see below. Dummy
+(silent in furnace too) is the only one without sound
 
 | family   | systems                                                                         |
 |----------|---------------------------------------------------------------------------------|
-| FM       | YM2151, OPZ (YM2414), YM2203, YM2608, YM2610, YM2610B, YM2612, YM2413, VRC7, OPL, OPL2, OPL3, Y8950, OPL4 |
+| FM       | YM2151, OPZ (YM2414), YM2203, YM2608, YM2610, YM2610B, YM2612, YM2413, VRC7, OPL, OPL2, OPL3, Y8950, OPL4, YMU759 (as furnace's OPL3) |
 | FM (ch 3) | the extended channel 3 and CSM of YM2612 (also DualPCM), YM2203, YM2608, YM2610, YM2610B |
 | FM (ext) | ESFM (ESS ES1xxx)                                                              |
-| PSG      | SN76489, T6W28, AY-3-8910, AY8930, SAA1099, POKEY                               |
+| PSG      | SN76489, T6W28, AY8930, SAA1099, POKEY                                          |
 | PSG (ext) | SID 6581, SID 8580, MSM5232, VERA (Commander X16, PSG and PCM)               |
-| wave     | Game Boy, PC Engine, NES, FDS, SCC, SCC+, WonderSwan, Virtual Boy               |
+| wave     | PC Engine, FDS, SCC, SCC+, WonderSwan, Virtual Boy                              |
 | wave (ext) | VRC6, N163, MMC5, Bubble System (K005289), Sound Unit (tildearrow)          |
 | PCM      | SegaPCM, RF5C68, MSM6258, MSM6295, GA20, K053260, X1-010, C140, C219, YMZ280B, MultiPCM, QSound |
-| PCM (ext) | SNES (S-DSP), Amiga (Paula)                                                   |
+| PCM (ext) | Amiga (Paula)                                                                 |
+| direct   | Game Boy (SameBoy), NES (puNES), 5E01 (nsfplay's), SNES (blargg's SPC_DSP), SMS TI chip types and AY-3-8910/YM2149/5B/8914 (furnace's MAME cores, with the AY's PSG DAC and timer effects), SID2, SID3, Klattsch, ES5506, NDS, GBA DMA/MinMod, Lynx, TIA, PET, VIC-20, TED, PV-1000, Dave, PCM DAC, K007232, Namco WSG/C15/C30, PC Speaker, Pokémon Mini, PowerNoise, SM8521, Supervision, ZX beeper (both), Bifurcator, Pong, µPD1771C (MAME's HLE, as furnace's SCV) |
 
 (ext): not in the VGM spec, see "VGM extension"
-
-
-ported, not played
-
-* ES5506: furnace disables its VGM ("removed from VGM due to faulty implementation"), libvgm's `es5506.c`
-  is an empty stub and mdsound has only the ES5505; the port is unvalidated
-
-not played (no VGM form, no emulator here): Lynx, TIA, SID2, SID3, GBA, NDS, PET, VIC-20, TED,
-PV-1000, Dave, PCM DAC, K007232, Namco WSG/C15/C30, µPD1771C, PC Speaker, Pokémon Mini, Pong,
-PowerNoise, SM8521, Supervision, YMU759, ZX beeper, Bifurcator, 5E01, Dummy
 
 ## VGM extension
 
@@ -90,7 +87,7 @@ PDM output (bit 1) and resets the chip. it runs at clock / 4 (309 kHz), so `Soun
 averages the chip samples that fall in each output sample
 
 the emulators: nsfplay's VRC6, N163 and MMC5 from mdsound (`NpSoundInst`), reSID from the SID driver
-(`SidSoundInst`), libgme's `SpcDsp` from vavi-sound-emu (`SpcSoundInst`), ESFMu (`lib/esfm`, `EsfmSoundInst`, LGPL-2.1-or-later, ported
+(`SidSoundInst`), libgme's `SpcDsp` from vavi-sound-emu (`SpcSoundInst`; .fur's SNES plays direct now, on the port of furnace's own SPC_DSP, the type stays readable), ESFMu (`lib/esfm`, `EsfmSoundInst`, LGPL-2.1-or-later, ported
 in its native mode only: furnace never leaves it), the x16 emulator's `vera_psg.c`/`vera_pcm.c` (`lib/vera`,
 `VeraSoundInst`, BSD-2-Clause), furnace's own `su.cpp` (`lib/su`, `SoundUnitSoundInst`, MIT), and Paula from
 [AmiJa](https://github.com/zolfrik/amija-amiga-emulator) (`lib/amiga`, `PaulaSoundInst`). AmiJa is not
@@ -139,6 +136,14 @@ per system, with furnace's own WAV renders as the reference
   0.997, rastaline_dub 0.999, Tim_Follin 0.997, thick bass test 0.989. its diff found the pitch
   tables built with `(float) n / 12.0f` where furnace divides by a double `12.0`: one note in
   atmosphere came out 1 off; fixed in `DivPitchTable` and `DivEngine`, the other demos unchanged
+* the direct systems are rendered alone (`DirWav`) and compared with furnace's per-system render
+  (`-outmode persys`, which leaves out the system volume, post amp and master volume): GB, NES, SNES,
+  SID3, 5E01, the SMS TI chips, AY8910, Pong and µPD1771C chip runs, and the demos tried (all 14
+  AY8910-only demos, 456nm_TI994A, samba_do_SID, the SNES echo demo) are sample-exact. YMU759 through
+  mdplayer: pitch within 0.1 % on every note, envelope 0.9998
+* the whole export against furnace's own `-vgmout`: 169 of the 482 demos are byte-identical (the export
+  goes on past the loop until every channel has played a note again, moving the loop on, as furnace's
+  automatic trailing ticks do); the others carry systems furnace cannot export or mdplayer plays direct
 * `FurDriverTest#play` plays each through mdplayer itself: sound, fmdsp channels and key-ons
   (`-Dfur.files=a.fur,b.fur`)
 
@@ -175,8 +180,12 @@ java ... mdplayer.tool.VolumeBalanceCalibrator --only FUR --target-dbfs -21.8 --
 * AY8930 (VGM AY type 0x03) plays on mdsound's `Ay8930`, a port of the MAME core furnace carries with
   its expanded mode; libvgm has no expanded mode, so it is checked against furnace's WAV only
   (pitch 259/259, envelope 0.985). Its tables are moved to make silence 0, as furnace's output is
-* effects that live in furnace's `acquire()` (AY DAC, timer FX, ...) are not in a VGM, in furnace either;
-  so the VRC6 pulses' and MMC5's PCM modes and the SID's PCM channel stay silent
+* effects that live in furnace's `acquire()` are not in a VGM, in furnace either: the AY's PSG DAC and
+  timer effects play since the AY8910 plays direct, but the VRC6 pulses' and MMC5's PCM modes and the
+  SID's PCM channel stay silent
+* YMU759 is furnace's pretend MA-2, an OPL3 at 48 kHz (13.824 MHz) whose 17th channel drives the Y8950's
+  ADPCM registers, which an OPL3 has not, so it is silent in furnace too; it goes out as an OPL3. mdsound's
+  Nuked OPL3 assumed the 14.318 MHz clock (3.6 % sharp at 13.824 MHz); it follows the VGM's clock now
 * Amiga: Paula holds its last sample when a channel stops; `PaulaSoundInst` takes the DC off (10 Hz)
   as furnace's output has none, and furnace's interrupt handler is not dumped: it only turns off a
   sample that does not loop, which then loops the silent word at $400 instead

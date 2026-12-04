@@ -29,7 +29,9 @@ import static mdplayer.lib.fur.DivEngine.NOTE_NULL;
 /**
  * YM3526 OPL, YM3812 OPL2, YMF262 OPL3, Y8950 and YMF278B OPL4 (port of platform/opl.cpp, register dump only).
  * <p>
- * one class as in furnace: {@link #setOPLType} picks the chip. YMU759 is left out, it has no VGM.
+ * one class as in furnace: {@link #setOPLType} picks the chip. YMU759 (type 759) is furnace's pretend MA-2: an
+ * OPL3 at 48 kHz whose 17th channel drives the Y8950's ADPCM registers, which the OPL3 has not, so it is silent
+ * in furnace too; it goes out as an OPL3.
  */
 public class PlatformOPL extends DivDispatch {
 
@@ -533,6 +535,9 @@ public class PlatformOPL extends DivDispatch {
                     a.freq = 0;
                 }
                 if (a.fixedFreq >= 0) a.freq = a.fixedFreq;
+                if (pretendYMU) { // YMU759 only does 4KHz or 8KHz
+                    a.freq = a.freq > 7500 ? 10922 : 5461;
+                }
                 if (!a.rawFreq) {
                     a.freq = Math.clamp(a.freq, 0, 65535);
                 }
@@ -1026,9 +1031,13 @@ public class PlatformOPL extends DivDispatch {
                 ch.std.release();
                 break;
             case VOLUME: {
-                ch.vol = c.value;
+                int value = c.value;
+                if (pretendYMU && c.chan != adpcmChan) {
+                    value = Math.clamp((int) (Math.pow(value / 127.0, 0.5) * 63.0), 0, 63);
+                }
+                ch.vol = value;
                 if (!ch.std.vol.has) {
-                    ch.outVol = c.value;
+                    ch.outVol = value;
                 }
                 if (pcmCheck(c.chan)) {
                     writePcmTL(c.chan);
@@ -1047,6 +1056,9 @@ public class PlatformOPL extends DivDispatch {
                 break;
             }
             case GET_VOLUME:
+                if (pretendYMU && c.chan != adpcmChan) {
+                    return (int) (Math.pow(ch.vol / 63.0, 2.0) * 127.0);
+                }
                 return ch.vol;
             case INSTRUMENT:
                 if (ch.ins != c.value || c.value2 == 1) {
@@ -1398,6 +1410,7 @@ public class PlatformOPL extends DivDispatch {
             case GET_VOLMAX:
                 if (pcmCheck(c.chan)) return 127;
                 if (c.chan == adpcmChan) return 255;
+                if (pretendYMU) return 127;
                 return 63;
             case PRE_PORTA:
                 if (pcmCheck(c.chan) && ch.active && c.value2 != 0) {
@@ -1598,7 +1611,7 @@ public class PlatformOPL extends DivDispatch {
     }
 
     /**
-     * @param type 1: OPL, 2: OPL2, 8950: Y8950, 3: OPL3, 4: OPL4
+     * @param type 1: OPL, 2: OPL2, 8950: Y8950, 3: OPL3, 4: OPL4, 759: YMU759
      */
     public void setOPLType(int type, boolean drums) {
         pretendYMU = false;
@@ -1613,7 +1626,11 @@ public class PlatformOPL extends DivDispatch {
                 }
                 totalOutputs = 1;
             }
-            case 3, 4 -> {
+            case 3, 4, 759 -> {
+                if (type == 759) {
+                    pretendYMU = true;
+                    adpcmChan = 16;
+                }
                 slotsNonDrums = SLOTS_OPL3;
                 slotsDrums = SLOTS_OPL3_DRUMS;
                 chipFreqBase = 32768 * 288;
@@ -1626,7 +1643,7 @@ public class PlatformOPL extends DivDispatch {
         }
         slots = drums ? slotsDrums : slotsNonDrums;
         chipType = type;
-        if (type == 4) {
+        if (type == 4 || type == 759) {
             oplType = 3;
         } else if (type == 8950) {
             oplType = 1;
@@ -1680,6 +1697,11 @@ public class PlatformOPL extends DivDispatch {
                 checkCustomClock(flags);
                 rate = chipClock / 768;
                 immWrite(0x202, pcmInRam() ? 0x10 : 0x00);
+            }
+            case 759 -> {
+                rate = 48000;
+                chipClock = rate * 288;
+                totalOutputs = 4;
             }
             default -> { // 1, 2, 8950
                 chipClock = switch (flags.getInt("clockSel", 0)) {

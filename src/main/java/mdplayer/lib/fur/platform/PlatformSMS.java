@@ -27,6 +27,74 @@ import static mdplayer.lib.fur.DivEngine.NOTE_NULL;
  */
 public class PlatformSMS extends DivDispatch {
 
+    /** furnace's (MAME's) chip of the chip type */
+    private mdplayer.lib.sn.Sn76496 sn;
+    private int chipType;
+    /** the writes the chip is yet to get: register, value */
+    private final java.util.ArrayDeque<int[]> writes = new java.util.ArrayDeque<>();
+    private final short[] outs = new short[2];
+    private final int[] lastOut = new int[2];
+
+    /** rWrite: queued for the chip when it plays here (not while a VGM is made of the writes), and dumped */
+    @Override
+    protected void rWrite(int addr, int value) {
+        if (!skipRegisterWrites && !dumpWrites) writes.add(new int[] {addr, value & 0xff});
+        super.rWrite(addr, value);
+    }
+
+    @Override
+    public boolean hasAcquire() {
+        return true;
+    }
+
+    @Override
+    public boolean hasAcquireDirect() {
+        return true;
+    }
+
+    /**
+     * the TI chips (and the NCR, PSSJ) play here: VGM's SN76489 (and the player's core) has no form of their
+     * negated output, XNOR noise or 17 bit LFSR, nor furnace's 2 clock SN94624. Sega's and the Game Gear's
+     * go as VGM, which plays them right.
+     */
+    @Override
+    public boolean preferDirect() {
+        return chipType != 0 && chipType != 3;
+    }
+
+    @Override
+    public float getPostAmp() {
+        return 1.5f;
+    }
+
+    /** acquire_mame(): the writes all at once, then the chip in steps to the next edge */
+    @Override
+    public void acquireDirect(DeltaSink bb, int len) {
+        while (!writes.isEmpty()) {
+            int[] w = writes.poll();
+            if (stereo && w[0] == 1) sn.stereoW(w[1]);
+            else if (w[0] == 0) sn.write(w[1]);
+        }
+        for (int h = 0; h < len; h++) {
+            int advance = len - h;
+            for (int i = 0; i < 4; i++) {
+                if (sn.volume[i] == 0) continue;
+                if (sn.count[i] < advance) advance = sn.count[i];
+            }
+            if (advance < 1) advance = 1;
+            sn.soundStreamUpdate(outs, advance);
+            h += advance - 1;
+            if (outs[0] != lastOut[0]) {
+                bb.delta(0, h, outs[0] - lastOut[0]);
+                lastOut[0] = outs[0];
+            }
+            if (stereo && outs[1] != lastOut[1]) {
+                bb.delta(1, h, outs[1] - lastOut[1]);
+                lastOut[1] = outs[1];
+            }
+        }
+    }
+
     static class Channel extends SharedChannel {
         int actualNote;
         boolean writeVol;
@@ -374,6 +442,7 @@ public class PlatformSMS extends DivDispatch {
 
     @Override
     public void reset() {
+        writes.clear();
         for (int i = 0; i < 4; i++) {
             chan[i] = new Channel(parent.song.compatFlags.linearPitch != 0);
             chan[i].pitchTable = i == 3 ? noisePitchTable : tonePitchTable;
@@ -382,6 +451,7 @@ public class PlatformSMS extends DivDispatch {
         if (dumpWrites) {
             softReset();
         }
+        sn.deviceStart();
         snNoiseMode = 3;
         rWrite(0, 0xe7);
         updateSNMode = true;
@@ -390,6 +460,8 @@ public class PlatformSMS extends DivDispatch {
         if (stereo) {
             rWrite(1, 0xff);
         }
+        lastOut[0] = 0;
+        lastOut[1] = 0;
     }
 
     @Override
@@ -457,7 +529,9 @@ public class PlatformSMS extends DivDispatch {
         divider = 16;
         toneDivider = 64.0;
         noiseDivider = 64.0;
-        switch (flags.getInt("chipType", 0)) {
+        chipType = flags.getInt("chipType", 0);
+        sn = mdplayer.lib.sn.Sn76496.of(chipType);
+        switch (chipType) {
             case 1, 2 -> {
                 isRealSN = true;
                 stereo = false;
