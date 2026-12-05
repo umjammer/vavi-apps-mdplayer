@@ -2,6 +2,7 @@ package mdplayer.driver.vgm;
 
 import java.io.InputStream;
 import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -18,7 +19,6 @@ import mdsound.chips.Ym3438Const;
 import mdsound.instrument.C140Inst;
 import mdsound.instrument.C352Inst;
 import mdsound.instrument.MameAy8910Inst;
-import mdsound.instrument.Sn76496Inst;
 import mdsound.instrument.Ym2203Inst;
 import mdsound.instrument.Ym2608Inst;
 import mdsound.instrument.Ym2610Inst;
@@ -41,9 +41,14 @@ public class VGMPlugin extends BasePlugin<VgmDriver> {
 
     private static final Logger logger = getLogger(VGMPlugin.class.getName());
 
+    /** the driver that plays the VGM, for a plugin that compiles its format into one */
+    protected VgmDriver newDriver() {
+        return new VgmDriver(this);
+    }
+
     @Override
     public void prepare() {
-        driverVirtual = new VgmDriver(this);
+        driverVirtual = newDriver();
 
         driverReal = null;
 //        if (setting.getOutputDevice().getDeviceType() != Common.DEV_Null) {
@@ -73,9 +78,8 @@ public class VGMPlugin extends BasePlugin<VgmDriver> {
                 chip.id = i;
                 chip.option = null;
                 chip.instrument = chipRegister.chip(Sn76489Chip.class).instrument(i);
-                if (chip.instrument instanceof Sn76496Inst) {
-                    chip.option = driverVirtual.vgm.sn76489Option;
-                }
+                // the header's noise, for either core (Sn76489Inst takes its feedback and width)
+                chip.option = driverVirtual.vgm.sn76489Option;
                 chip.samplingRate = setting.getOutputDevice().getSampleRate();
                 chip.volume = setting.getBalance().getVolume(MAIN_TAG, Sn76489Chip.class);
                 chip.clock = driverVirtual.vgm.sn76489ClockValue |
@@ -438,7 +442,22 @@ public class VGMPlugin extends BasePlugin<VgmDriver> {
             }
         }
 
-        if (driverVirtual.vgm.ay8910ClockValue != 0) {
+        if (driverVirtual.vgm.ay8910ClockValue != 0 && driverVirtual.vgm.ay8910Type == 0x03) {
+            for (int i = 0; i < (driverVirtual.vgm.ay8910DualChipFlag ? 2 : 1); i++) {
+                MDSound.Chip chip = new MDSound.Chip();
+                chip.id = i;
+                chip.instrument = chipRegister.chip(Ay8930Chip.class).instrument(i);
+                chip.samplingRate = setting.getOutputDevice().getSampleRate();
+                chip.volume = setting.getBalance().getVolume(MAIN_TAG, Ay8930Chip.class);
+                chip.clock = driverVirtual.vgm.ay8910ClockValue & 0x3fff_ffff;
+                // VGM AY flags bit 4: YM2149 pin 26 low, the clock halved
+                chip.option = new Object[] {(driverVirtual.vgm.ay8910Flags & 0x10) != 0};
+
+                hiyorimiDeviceFlag |= 0x2;
+
+                put(Ay8930Chip.class, chip);
+            }
+        } else if (driverVirtual.vgm.ay8910ClockValue != 0) {
             for (int i = 0; i < (driverVirtual.vgm.ay8910DualChipFlag ? 2 : 1); i++) {
                 MDSound.Chip chip = new MDSound.Chip();
                 chip.id = i;
@@ -599,6 +618,27 @@ public class VGMPlugin extends BasePlugin<VgmDriver> {
             }
         }
 
+        // mdplayer's own extension
+        for (var ext : driverVirtual.vgm.extChips) {
+            Class<? extends ExtSoundChip> c = ExtSoundChip.of(ext.type());
+            if (c == null) {
+                logger.log(Level.WARNING, "no chip for the extension type " + ext.type());
+                continue;
+            }
+            for (int i = 0; i < (ext.dual() ? 2 : 1); i++) {
+                MDSound.Chip chip = new MDSound.Chip();
+                chip.id = i;
+                chip.instrument = chipRegister.chip(c).instrument(i);
+                chip.samplingRate = setting.getOutputDevice().getSampleRate();
+                chip.volume = setting.getBalance().getVolume(MAIN_TAG, c);
+                chip.clock = ext.clock();
+                chip.option = null;
+                hiyorimiDeviceFlag |= 0x2;
+
+                put(c, chip);
+            }
+        }
+
         if (driverVirtual.vgm.k005289ClockValue != 0) {
             for (int i = 0; i < (driverVirtual.vgm.k005289DualChipFlag ? 2 : 1); i++) {
                 MDSound.Chip chip = new MDSound.Chip();
@@ -611,6 +651,21 @@ public class VGMPlugin extends BasePlugin<VgmDriver> {
                 hiyorimiDeviceFlag |= 0x2;
 
                 put(K005289Chip.class, chip);
+            }
+        }
+
+        if (driverVirtual.vgm.vsuClockValue != 0) {
+            for (int i = 0; i < (driverVirtual.vgm.vsuDualChipFlag ? 2 : 1); i++) {
+                MDSound.Chip chip = new MDSound.Chip();
+                chip.id = i;
+                chip.instrument = chipRegister.chip(VsuChip.class).instrument(i);
+                chip.samplingRate = setting.getOutputDevice().getSampleRate();
+                chip.volume = setting.getBalance().getVolume(MAIN_TAG, VsuChip.class);
+                chip.clock = driverVirtual.vgm.vsuClockValue;
+                chip.option = null;
+                hiyorimiDeviceFlag |= 0x2;
+
+                put(VsuChip.class, chip);
             }
         }
 

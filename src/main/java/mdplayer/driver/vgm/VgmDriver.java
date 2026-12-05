@@ -43,7 +43,10 @@ public class VgmDriver extends BaseDriver {
             }
 
             @Override public void writeAy8910(int chipId, int addr, int data) {
-                plugin.chipRegister.chip(Ay8910Chip.class).write(chipId, addr, data, model);
+                if (vgm.ay8910Type == 0x03)
+                    plugin.chipRegister.chip(Ay8930Chip.class).write(chipId, addr, data, model);
+                else
+                    plugin.chipRegister.chip(Ay8910Chip.class).write(chipId, addr, data, model);
             }
 
             @Override public void writeDmg(int chipId, int addr, int data) {
@@ -298,12 +301,26 @@ public class VgmDriver extends BaseDriver {
                 plugin.chipRegister.chip(Msm5232Chip.class).write(chipId, addr, data, model);
             }
 
+            @Override public void writeExt(int type, int chipId, int addr, int data) {
+                Class<? extends ExtSoundChip> c = ExtSoundChip.of(type);
+                if (c != null) plugin.chipRegister.chip(c).write(chipId, addr, data, model);
+            }
+
+            @Override public void writeExtRam(int type, int chipId, int start, byte[] buf, int adr, int size) {
+                Class<? extends ExtSoundChip> c = ExtSoundChip.of(type);
+                if (c != null) plugin.chipRegister.chip(c).writeRam(chipId, start, buf, adr, size, model);
+            }
+
             @Override public void writeK005289(int chipId, int addr, int data) {
                 plugin.chipRegister.chip(K005289Chip.class).write(chipId, addr, data, model);
             }
 
             @Override public void writePromK005289(int chipId, int stAdr, int dataSize, byte[] vgmBuf, int vgmAdr) {
                 plugin.chipRegister.chip(K005289Chip.class).writeProm(chipId, stAdr, dataSize, vgmBuf, vgmAdr, model);
+            }
+
+            @Override public void writeVsu(int chipId, int addr, int data) {
+                plugin.chipRegister.chip(VsuChip.class).write(chipId, addr, data, model);
             }
 
             @Override public void writeC352(int chipId, int addr, int data) {

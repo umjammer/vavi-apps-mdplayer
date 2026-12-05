@@ -44,7 +44,8 @@ this is a fork of [MDPlayer](https://github.com/kuma4649/MDPlayer)
 | YM                              | Atari ST         |       ✅️       |    -     | built-in             | [stymulatorn](https://github.com/ehaupt/stymulatorn)                                           |                                                                                   |
 | HVL                             | Amiga            |      ✅️ ️       |    -     | built-in             | [hiivelyplay](https://github.com/pete-gordon/hiivelyplay)                                      |                                                                                   |
 | AHX                             | Amiga            |      ✅️ ️       |    -     | built-in             | [ahxcs](https://github.com/jimshawx/ahxcs)                                                     |                                                                                   |
-| ORG                             | Org Maker        |       ✅️       |    -     | built-in             | [organism](https://gitdab.com/LunarLambda/organism)                                            | Cave Story, Org-01..03                                                            |
+| ORG                             | Organya        |       ✅️       |    -     | built-in             | [organism](https://github.com/doukutsu-rs/organism)                                            | Cave Story, Org-01..03                                                            |
+| FUR                             | Furnace          |       ✅️       |    -     | built-in             | [furnace](https://github.com/tildearrow/furnace)                                               | [details](src/main/java/mdplayer/driver/fur/readme.md) |
 | PSF/MINIPSF                     | PlayStation      |      ✅️ ️       |    -     | built-in             | [aosdk](https://github.com/nmlgc/aosdk)                                                        |                                                                                   |
 | PSF2/MINIPSF2                   | PlayStation 2    |      ✅️ ️       |    -     | built-in             | [aosdk](https://github.com/nmlgc/aosdk)                                                        |                                                                                   |
 | ZGM                             | mml2vgm          |       🚧       |    -     | built-in             | [mml2vgm](https://github.com/kuma4649/mml2vgm)                                                 | currently support only YM2609                                                     |
@@ -257,6 +258,7 @@ you can select a chip implementation variant by number.
   * https://nfggames.com/X68000/index.php/Mirrors/Groundzero%20Organization/x68tools/music/mndrv/ (mndrv) ... google censorship
   * https://worldofspectrum.org/projectay/gdmusic.htm (ay)
   * https://archive.org/details/VGM.Archive.DATs.2025.09.19.RomVault (psf)
+  * https://github.com/allthemalware/furnace-chipruns/tree/main/samples/chips (fur)
 
 ## TODO
 

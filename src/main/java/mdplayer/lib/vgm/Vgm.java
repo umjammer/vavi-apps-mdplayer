@@ -53,6 +53,10 @@ public class Vgm {
     public int ymF278BClockValue;
     public int ymZ280BClockValue;
     public int ay8910ClockValue;
+    /** the VGM header 0x78: 0x00 AY8910 .. 0x03 AY8930, 0x10 YM2149 .. */
+    public int ay8910Type;
+    /** the VGM header 0x79 */
+    public int ay8910Flags;
     public int ym2413ClockValue;
     public int huC6280ClockValue;
     public int qSoundClockValue;
@@ -63,6 +67,13 @@ public class Vgm {
     public int msm5205ClockValue;
     public int msm5232ClockValue;
     public int k005289ClockValue;
+
+    /** a chip of mdplayer's own extension, {@link VgmExt} */
+    public record ExtChip(int type, int clock, boolean dual) {}
+
+    /** the chips of mdplayer's own extension, {@link VgmExt} */
+    public final java.util.List<ExtChip> extChips = new java.util.ArrayList<>();
+    public int vsuClockValue;
     public int x1_010ClockValue;
     public int c352ClockValue;
     public int c352ClockDivider;
@@ -125,6 +136,7 @@ public class Vgm {
     public boolean msm5205DualChipFlag;
     public boolean msm5232DualChipFlag;
     public boolean k005289DualChipFlag;
+    public boolean vsuDualChipFlag;
     public boolean x1_010DualChipFlag;
     public boolean c352DualChipFlag;
     public boolean ga20DualChipFlag;
@@ -351,7 +363,7 @@ public class Vgm {
         vgmCmdTbl[0xc4] = this::vcQSound;
         vgmCmdTbl[0xc5] = this::vcDummy3Ope;
         vgmCmdTbl[0xc6] = this::vcWSwanMem;
-        vgmCmdTbl[0xc7] = this::vcDummy3Ope;
+        vgmCmdTbl[0xc7] = this::vcVsu;
 
         vgmCmdTbl[0xc8] = this::vcX1_010;
         vgmCmdTbl[0xc9] = this::vcDummy3Ope;
@@ -382,7 +394,7 @@ public class Vgm {
 
         vgmCmdTbl[0xe0] = this::vcSeekToOffsetInPCMDataBank;
         vgmCmdTbl[0xe1] = this::vcC352;
-        vgmCmdTbl[0xe2] = this::vcDummy4Ope;
+        vgmCmdTbl[0xe2] = this::vcExt;
         vgmCmdTbl[0xe3] = this::vcDummy4Ope;
         vgmCmdTbl[0xe4] = this::vcDummy4Ope;
         vgmCmdTbl[0xe5] = this::vcDummy4Ope;
@@ -811,6 +823,10 @@ public class Vgm {
                 case 0xc3:
                     ivgm.writePromK005289(chipId, stAdr, dataSize, vgmBuf, vgmAdr + 9);
                     break;
+                case VgmExt.DATA_BLOCK: // mdplayer's own: u8 type, u32 start, data
+                    ivgm.writeExtRam(vgmBuf[vgmAdr + 7] & 0xff, chipId, ByteUtil.readLeInt(vgmBuf, vgmAdr + 8),
+                            vgmBuf, vgmAdr + 12, bLen - 5);
+                    break;
                 }
             } catch (Exception e) {
                 logger.log(Level.ERROR, e.getMessage(), e);
@@ -1107,6 +1123,20 @@ public class Vgm {
         int data = vgmBuf[vgmAdr + 2] & 0xff;
         ivgm.writeMsm5232(id, adr, data);
         vgmAdr += 3;
+    }
+
+    private void vcVsu() { // 0xC7 mm ll dd: bit 7 of mm chip, register mmll (the byte address >> 2)
+        int id = (vgmBuf[vgmAdr + 1] & 0x80) != 0 ? 1 : 0;
+        int adr = ((vgmBuf[vgmAdr + 1] & 0x7f) << 8) | (vgmBuf[vgmAdr + 2] & 0xff);
+        ivgm.writeVsu(id, adr, vgmBuf[vgmAdr + 3] & 0xff);
+        vgmAdr += 4;
+    }
+
+    private void vcExt() { // 0xE2 tt aa aa dd: mdplayer's own, see VgmExt
+        int tt = vgmBuf[vgmAdr + 1] & 0xff;
+        int adr = ((vgmBuf[vgmAdr + 2] & 0xff) << 8) | (vgmBuf[vgmAdr + 3] & 0xff);
+        ivgm.writeExt(tt & 0x7f, (tt & 0x80) != 0 ? 1 : 0, adr, vgmBuf[vgmAdr + 4] & 0xff);
+        vgmAdr += 5;
     }
 
     private void vcK005289() { // 0x42 ad dd: bit 7 chip, bit 6-4 register, 12 bits of data
@@ -1509,6 +1539,8 @@ logger.log(Level.TRACE, "Bad PCM Table Length!");
         c140ClockValue = 0; // defaultC140ClockValue;
         okiM6295ClockValue = 0; // defaultOKIM6295ClockValue;
         ay8910ClockValue = 0;
+        ay8910Type = 0;
+        ay8910Flags = 0;
         ym2413ClockValue = 0;
         huC6280ClockValue = 0;
         k054539ClockValue = 0;
@@ -1523,6 +1555,9 @@ logger.log(Level.TRACE, "Bad PCM Table Length!");
         msm5205ClockValue = 0;
         msm5232ClockValue = 0;
         k005289ClockValue = 0;
+        extChips.clear();
+        vsuClockValue = 0;
+        vsuDualChipFlag = false;
         msm5205Flags = 0x06;
         volumeModifier = 0;
 
@@ -1793,8 +1828,13 @@ logger.log(Level.TRACE, "Bad PCM Table Length!");
                     if (AY8910clock != 0) {
                         ay8910ClockValue = AY8910clock & 0x3fff_ffff;
                         ay8910DualChipFlag = (AY8910clock & 0x4000_0000) != 0;
-                        if (ay8910DualChipFlag) chips.add("AY8910x2");
-                        else chips.add("AY8910");
+                        if (headerLimit > 0x79) {
+                            ay8910Type = vgmBuf[0x78] & 0xff;
+                            ay8910Flags = vgmBuf[0x79] & 0xff;
+                        }
+                        String name = ay8910Type == 0x03 ? "AY8930" : "AY8910";
+                        if (ay8910DualChipFlag) chips.add(name + "x2");
+                        else chips.add(name);
                     }
                 }
 
@@ -1957,6 +1997,16 @@ logger.log(Level.TRACE, "Bad PCM Table Length!");
                     }
                 }
 
+                // Virtual Boy
+                if (headerLimit > 0xc4) {
+                    int vsuClock = ByteUtil.readLeInt(vgmBuf, 0xc4);
+                    if (vsuClock != 0) {
+                        vsuClockValue = vsuClock & 0x3fff_ffff;
+                        vsuDualChipFlag = (vsuClock & 0x4000_0000) != 0;
+                        chips.add(vsuDualChipFlag ? "VSUx2" : "VSU");
+                    }
+                }
+
                 if (headerLimit > 0xc8) {
 
                     int saa1099Clock = ByteUtil.readLeInt(vgmBuf, 0xc8);
@@ -2072,6 +2122,26 @@ logger.log(Level.TRACE, "Bad PCM Table Length!");
                         msm5232ClockValue = msm5232Clock & 0x3fff_ffff;
                         msm5232DualChipFlag = (msm5232Clock & 0x4000_0000) != 0;
                         chips.add(msm5232DualChipFlag ? "MSM5232x2" : "MSM5232");
+                    }
+                }
+
+                // mdplayer's own chips: the 4th field of a 16 byte extra header
+                int extraHeaderOffset = vgmDataOffset > 0xbc ? ByteUtil.readLeInt(vgmBuf, 0xbc) : 0;
+                if (extraHeaderOffset != 0) {
+                    int extraHeader = 0xbc + extraHeaderOffset;
+                    if (ByteUtil.readLeInt(vgmBuf, extraHeader) >= VgmExt.EXTRA_HEADER_SIZE) {
+                        int rel = ByteUtil.readLeInt(vgmBuf, extraHeader + 12);
+                        if (rel != 0) {
+                            int p = extraHeader + 12 + rel;
+                            int count = vgmBuf[p++] & 0xff;
+                            for (int i = 0; i < count; i++, p += 5) {
+                                int type = vgmBuf[p] & 0xff;
+                                int clock = ByteUtil.readLeInt(vgmBuf, p + 1);
+                                ExtChip ext = new ExtChip(type, clock & 0x3fff_ffff, (clock & 0x4000_0000) != 0);
+                                extChips.add(ext);
+                                chips.add(VgmExt.nameOf(type) + (ext.dual() ? "x2" : ""));
+                            }
+                        }
                     }
                 }
             }
@@ -2201,6 +2271,8 @@ logger.log(Level.INFO, "usedChips: " + ivgm.getUsedChips());
         void writeK005289(int chipId, int addr, int data);
         /** the waveform prom, 0x100 bytes per channel */
         void writePromK005289(int chipId, int stAdr, int dataSize, byte[] vgmBuf, int vgmAdr);
+        /** @param addr the byte address &gt;&gt; 2 */
+        void writeVsu(int chipId, int addr, int data);
         void writeC352(int chipId, int addr, int data);
         int readHuC6280(int chipId, int addr);
         boolean isVirtual();
@@ -2212,6 +2284,14 @@ logger.log(Level.INFO, "usedChips: " + ivgm.getUsedChips());
         int loop();
         void setUsedChips(String s);
         String getUsedChips();
+
+        /** a write of mdplayer's own extension, {@link VgmExt} */
+        default void writeExt(int type, int chipId, int addr, int data) {
+        }
+
+        /** a memory load of mdplayer's own extension, {@link VgmExt} */
+        default void writeExtRam(int type, int chipId, int start, byte[] buf, int adr, int size) {
+        }
         void setVersion(String s);
         String getVersion();
         void updateMetaData(byte[] b, Object... o);

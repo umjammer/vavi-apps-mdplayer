@@ -54,6 +54,7 @@ mdplayer.fmdsp.PwmReader
 mdplayer.fmdsp.YmReader
 mdplayer.fmdsp.HvlReader
 mdplayer.fmdsp.OrganyaReader
+mdplayer.fmdsp.FurReader
 mdplayer.fmdsp.AhxReader
 mdplayer.fmdsp.SidReader
 mdplayer.fmdsp.MidiReader
@@ -65,3 +66,4 @@ mdplayer.fmdsp.MdxPcmReader
 mdplayer.fmdsp.SpuReader
 mdplayer.fmdsp.Fmp7Reader
 mdplayer.fmdsp.MPcmReader
+mdplayer.fmdsp.VsuReader

@@ -3,7 +3,7 @@
 
   <groupId>vavi</groupId>
   <artifactId>vavi-apps-mdplayer</artifactId>
-  <version>0.1.5</version>
+  <version>0.1.6</version>
 
   <profiles>
     <profile>
@@ -429,7 +429,11 @@
             -Djava.util.logging.config.file=src/test/resources/logging.properties
             -Dvavi.test.dev.null=@{dev.null}
             -Dmdplayer.variant.ymf262=@{mdplayer.variant.ymf262}
+            -XX:-UseSuperWord
           </argLine>
+          <!-- -XX:-UseSuperWord: homebrew openjdk 27.0.1.1 aarch64's C2 vectorizes
+               "dst[i] = (short) (src[i] << 8)" wrong, leaving parts of dst unwritten -->
+
           <trimStackTrace>false</trimStackTrace>
         </configuration>
       </plugin>
@@ -507,7 +511,7 @@
     <dependency>
       <groupId>com.github.umjammer</groupId> <!-- vavi / com.github.umjammer -->
       <artifactId>vavi-sound-mdsound</artifactId>
-      <version>0.0.31</version>
+      <version>0.0.32</version>
     </dependency>
     <dependency>
       <groupId>com.github.umjammer</groupId> <!-- vavi / com.github.umjammer -->
