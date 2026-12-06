@@ -11,6 +11,7 @@ import java.awt.event.WindowListener;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import mdplayer.Audio;
 import mdplayer.Common;
@@ -246,7 +247,7 @@ public class FormAY8910 extends FormChipBase<FormAY8910.Params> {
 //#region draw buffer
 
     private static Boolean drawChAY8910(FrameBuffer screen, int ch, Boolean om, Boolean nm, int tp) {
-        if (om == nm) {
+        if (Objects.equals(om, nm)) {
             return om;
         }
 

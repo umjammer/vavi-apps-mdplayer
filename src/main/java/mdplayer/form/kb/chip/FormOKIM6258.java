@@ -14,6 +14,7 @@ import java.awt.event.WindowListener;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.prefs.Preferences;
 
 import mdplayer.Audio;
@@ -246,7 +247,7 @@ public class FormOKIM6258 extends FormChipBase<FormOKIM6258.Params> {
     }
 
     private static Boolean drawChOKIM6258(FrameBuffer screen, Boolean om, Boolean nm, int tp) {
-        if (om == nm) {
+        if (Objects.equals(om, nm)) {
             return om;
         }
 

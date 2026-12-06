@@ -9,6 +9,7 @@ package mdplayer;
 import java.io.BufferedInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Map;
 
 import mdplayer.chips.YmF278BChip;
@@ -39,7 +40,7 @@ class Ymf278Probe {
         plugin.fadeout = false;
 
         YmF278BChip chip = plugin.chipRegister.chip(YmF278BChip.class);
-        System.err.println("chip=" + chip + " register[0]=" + (chip != null ? chip.register[0] : null));
+        System.err.println("chip=" + chip + " register[0]=" + (chip != null ? Arrays.toString(chip.register[0]) : null));
 
         short[] buffer = new short[1024];
         for (int block = 0; block < 4; block++) {
