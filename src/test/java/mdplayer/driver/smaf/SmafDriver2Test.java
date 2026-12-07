@@ -203,14 +203,14 @@ System.err.println(mmf.getFileName() + ": lit " + lit);
         // one of each generation is the point, not the whole corpus
         Map<SmafFile.Format, Integer> seen = new EnumMap<>(SmafFile.Format.class);
         for (Path song : songs) {
-            SmafFile.Format format = SmafFile.decode(Files.readAllBytes(song)).getFormat();
-            if (seen.merge(format, 1, Integer::sum) > PER_FORMAT) continue;
-
-            int[] count = played.computeIfAbsent(format, f -> new int[2]);
-            count[0]++;
             try {
+                SmafFile.Format format = SmafFile.decode(Files.readAllBytes(song)).getFormat();
+                if (seen.merge(format, 1, Integer::sum) > PER_FORMAT) continue;
+
+                int[] count = played.computeIfAbsent(format, f -> new int[2]);
+                count[0]++;
                 if (peakOf(song, 3) > 100) count[1]++;
-            } catch (RuntimeException e) {
+            } catch (Exception e) {
 System.err.println(song + ": " + e);
             }
         }
