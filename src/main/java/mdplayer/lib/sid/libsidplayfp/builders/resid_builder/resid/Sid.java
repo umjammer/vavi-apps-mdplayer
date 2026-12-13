@@ -577,7 +577,7 @@ public class Sid {
     /**
      * Setting of Sid sampling parameters.
      * <p>
-     * Use a clock freqency of 985248Hz for PAL C64, 1022730Hz for NTSC C64.
+     * Use a clock frequency of 985248Hz for PAL C64, 1022730Hz for NTSC C64.
      * The default end of passband frequency instanceof passFreq = 0.9*sampleFreq/2
      * for sample frequencies up to ~ 44.1kHz, and 20kHz for higher sample
      * frequencies.

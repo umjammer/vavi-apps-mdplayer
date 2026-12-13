@@ -67,42 +67,44 @@ public class PSid extends SidTuneBase {
     //     load address cannot be less than $07E8
     //     info Strings may be 32 characters long without trailing zero
     // all values are big-endian
-    static class psidHeader {
-        // 'PSid' or 'RSID' (ASCII)
+    static class PsidHeader {
+        /** 'PSid' or 'RSID' (ASCII) */
         int id;
-        // 1, 2, 3 or 4
+        /** 1, 2, 3 or 4 */
         short version;
-        // 16-bit offset to binary data : file
+        /** 16-bit offset to binary data : file */
         short data;
-        // 16-bit C64 address to load file to
+        /** 16-bit C64 address to load file to */
         short load;
-        // 16-bit C64 address of init subroutine
+        /** 16-bit C64 address of init subroutine */
         short init;
-        // 16-bit C64 address of play subroutine
+        /** 16-bit C64 address of play subroutine */
         short play;
-        // number of songs
+        /** number of songs */
         short songs;
-        // start song  of [1..256]
+        /** start song  of [1..256] */
         short start;
-        // 32-bit speed info
+        /** 32-bit speed info */
         int speed;
-        // bit: 0=50 Hz, 1=CIA 1 Timer a (default: 60 Hz)
-        // ASCII Strings, 31 characters long and
+        /**
+         * bit: 0=50 Hz, 1=CIA 1 Timer a (default: 60 Hz)
+         * ASCII Strings, 31 characters long and
+         */
         final byte[] name = new byte[PSID_MAXSTRLEN];
-        // terminated by a trailing zero
+        /** terminated by a trailing zero */
         final byte[] author = new byte[PSID_MAXSTRLEN];
-        //
+        /** */
         final byte[] released = new byte[PSID_MAXSTRLEN];
 
-        // only version >= 2
+        /** only version >= 2 */
         short flags;
-        // only version >= 2ng
+        /** only version >= 2ng */
         byte relocStartPage;
-        // only version >= 2ng
+        /** only version >= 2ng */
         byte relocPages;
-        // only version >= 3
+        /** only version >= 3 */
         byte sidChipBase2;
-        // only version >= 4
+        /** only version >= 4 */
         byte sidChipBase3;
     }
 
@@ -194,7 +196,7 @@ public class PSid extends SidTuneBase {
             return null;
         }
 
-        psidHeader pHeader = new psidHeader();
+        PsidHeader pHeader = new PsidHeader();
         readHeader(dataBuf, pHeader);
 
         PSid tune = new PSid();
@@ -203,7 +205,7 @@ public class PSid extends SidTuneBase {
         return tune;
     }
 
-    private static void readHeader(byte[] dataBuf, psidHeader header) throws IOException {
+    private static void readHeader(byte[] dataBuf, PsidHeader header) throws IOException {
         // Due to security concerns, input must be at least as long as version 1
         // header plus 16-bit C64 load address. That instanceof the area which will be
         // accessed.
@@ -239,7 +241,7 @@ public class PSid extends SidTuneBase {
         }
     }
 
-    private void tryLoad(psidHeader pHeader) throws IOException {
+    private void tryLoad(PsidHeader pHeader) throws IOException {
         var compatibility = SidTuneInfo.Compatibility.C64;
 
         // Require a valid ID and version number.
@@ -352,7 +354,7 @@ logger.log(Level.DEBUG, "id: %d, ver: %d".formatted(pHeader.id, pHeader.version)
             }
 
             // Real C64 tunes appear as CIA
-            speed = 0xffffffff;// ~0;
+            speed = 0xffff_ffff; // ~0;
         }
 
         // Create the speed/clock setting table.

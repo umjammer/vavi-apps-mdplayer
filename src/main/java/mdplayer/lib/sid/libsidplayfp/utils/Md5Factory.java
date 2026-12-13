@@ -37,5 +37,3 @@ public class Md5Factory {
           new MessageDigestMd5();
     }
 }
-
-

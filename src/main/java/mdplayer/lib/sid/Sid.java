@@ -4,10 +4,10 @@ import java.lang.System.Logger;
 
 import mdplayer.lib.sid.libsidplayfp.SidEmu;
 import mdplayer.lib.sid.libsidplayfp.builders.resid_builder.ReSidBuilder;
+import mdplayer.lib.sid.libsidplayfp.sidplayfp.PlaySidFp;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidConfig;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidTune;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidTuneInfo;
-import mdplayer.lib.sid.libsidplayfp.sidplayfp.playSidFp;
 
 import static java.lang.System.getLogger;
 
@@ -21,7 +21,7 @@ public class Sid {
     public int songs;
     public int song = 1;
 
-    public playSidFp engine;
+    public PlaySidFp engine;
     public SidTune tune;
     public boolean initial = false;
 
@@ -34,7 +34,7 @@ public class Sid {
                      int quality, int c64model, int sidModel, boolean c64modelForce, boolean sidModelForce) {
         SidEmu.Output.outputBufferSize = outputBufferSize;
 
-        engine = new playSidFp(sampleRate);
+        engine = new PlaySidFp(sampleRate);
         engine.debug(false, null);
         engine.setRoms(kernelRom, basicRom, characterRom);
 

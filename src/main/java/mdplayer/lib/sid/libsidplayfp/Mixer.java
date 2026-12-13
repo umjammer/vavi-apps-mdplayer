@@ -147,7 +147,7 @@ public class Mixer {
      * Check if the buffer have been filled.
      */
     public boolean notFinished() {
-        return sampleIndex < sampleCount;// != m_sampleCount;
+        return sampleIndex < sampleCount; // != m_sampleCount;
     }
 
     /**

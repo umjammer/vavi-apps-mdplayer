@@ -132,10 +132,10 @@ public class Player {
         }
     }
 
-//        public Player(MDPlayer.Setting setting) {
-//            this.setting = setting;
-//            m_cfg = new playSidFp.SidConfig(setting);
-//        }
+//    public Player(MDPlayer.Setting setting) {
+//        this.setting = setting;
+//        m_cfg = new PlaySidFp.SidConfig(setting);
+//    }
 
     public Player(int sampleRate) {
         config = new SidConfig(sampleRate);
@@ -606,4 +606,3 @@ public class Player {
     }
 //#endif
 }
-

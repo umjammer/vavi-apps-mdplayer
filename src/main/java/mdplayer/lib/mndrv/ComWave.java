@@ -7,9 +7,9 @@ import mdplayer.lib.mndrv.MnWork.W_W;
 import mdplayer.lib.mndrv.MnWork.W_We;
 
 
-//
-// part of wave memory
-//
+/**
+ * part of wave memory
+ */
 public class ComWave {
 
     public Reg reg;

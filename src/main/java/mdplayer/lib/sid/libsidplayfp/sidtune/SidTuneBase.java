@@ -118,7 +118,7 @@ public class SidTuneBase {
     public SidTuneBase(SidTuneBase a) {
     }
 
-    private static SidTuneBase opeEquel(SidTuneBase a) {
+    private static SidTuneBase opeEqual(SidTuneBase a) {
         return null;
     }
 
@@ -396,8 +396,7 @@ public class SidTuneBase {
             info.songs = 1;
         }
 
-        if (info.startSong == 0
-                || info.startSong > info.songs) {
+        if (info.startSong == 0 || info.startSong > info.songs) {
             info.startSong = 1;
         }
 
@@ -553,11 +552,11 @@ public class SidTuneBase {
         }
 
         {    // Check against load range
-            int startlp = (info.loadAddress >> 8) & 0xff;
-            int endlp = (startlp + ((info.c64DataLen - 1) >> 8)) & 0xff;
+            int startLp = (info.loadAddress >> 8) & 0xff;
+            int endLp = (startLp + ((info.c64DataLen - 1) >> 8)) & 0xff;
 
-            if (((startp <= startlp) && (endp >= startlp))
-                    || ((startp <= endlp) && (endp >= endlp))) {
+            if (((startp <= startLp) && (endp >= startLp))
+                    || ((startp <= endLp) && (endp >= endLp))) {
                 return false;
             }
         }

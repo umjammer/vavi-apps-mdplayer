@@ -58,7 +58,8 @@ public class Hes {
             return loopStart;
         }
 
-        public int gtLoopEnd() {
+        @Override
+        public int getLoopEnd() {
             return loopEnd;
         }
     }

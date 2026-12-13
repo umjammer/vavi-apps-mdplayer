@@ -104,7 +104,6 @@ class IniParser {
                 }
 
                 return true;
-
             }
         } catch (Exception e) {
             logger.log(Level.ERROR, e.getMessage(), e);

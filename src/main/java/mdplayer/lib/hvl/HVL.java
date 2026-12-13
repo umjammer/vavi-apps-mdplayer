@@ -72,8 +72,8 @@ public class HVL {
             0x008F, 0x0087, 0x007F, 0x0078, 0x0071
     };
 
-    private static final int[] stereopan_left = {128, 96, 64, 32, 0};
-    private static final int[] stereopan_right = {128, 160, 193, 225, 255};
+    private static final int[] stereoPan_left = {128, 96, 64, 32, 0};
+    private static final int[] stereoPan_right = {128, 160, 193, 225, 255};
 
     private static final int[] panning_left = new int[256];
     private static final int[] panning_right = new int[256];
@@ -1811,8 +1811,8 @@ public class HVL {
         ht.ht_InstrumentNr = insn;
         ht.ht_SubsongNr = ssn;
         ht.ht_defstereo = defstereo;
-        ht.ht_defpanleft = stereopan_left[ht.ht_defstereo];
-        ht.ht_defpanright = stereopan_right[ht.ht_defstereo];
+        ht.ht_defpanleft = stereoPan_left[ht.ht_defstereo];
+        ht.ht_defpanright = stereoPan_right[ht.ht_defstereo];
         ht.ht_mixgain = (defgain[ht.ht_defstereo] * 256) / 100;
 
         if (ht.ht_Restart >= ht.ht_PositionNr) {
@@ -1997,8 +1997,8 @@ public class HVL {
         ht.ht_SubsongNr = ssn;
         ht.ht_mixgain = ((buf[14] & 0xFF) << 8) / 100;
         ht.ht_defstereo = buf[15] & 0xFF;
-        ht.ht_defpanleft = stereopan_left[ht.ht_defstereo];
-        ht.ht_defpanright = stereopan_right[ht.ht_defstereo];
+        ht.ht_defpanleft = stereoPan_left[ht.ht_defstereo];
+        ht.ht_defpanright = stereoPan_right[ht.ht_defstereo];
 
         if (ht.ht_Restart >= ht.ht_PositionNr) {
             ht.ht_Restart = ht.ht_PositionNr - 1;

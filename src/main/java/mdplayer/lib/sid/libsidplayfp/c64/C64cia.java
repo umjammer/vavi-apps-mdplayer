@@ -116,6 +116,3 @@ class C64Cia2 extends Mos6526 implements IBank {
         return read((byte) address);
     }
 }
-
-
-

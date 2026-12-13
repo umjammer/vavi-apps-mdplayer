@@ -159,4 +159,3 @@ public class SidEmu extends C64Sid {
         throw new UnsupportedOperationException();
     }
 }
-

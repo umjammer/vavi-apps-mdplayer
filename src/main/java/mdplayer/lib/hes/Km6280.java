@@ -7,12 +7,6 @@ import vavi.util.compat.TriConsumer;
 
 public class Km6280 {
 
-    public interface ReadHandler extends BiFunction<M_Hes.HESHES, Integer, Integer> {
-    }
-
-    interface WriterHandler extends TriConsumer<M_Hes.HESHES, Integer, Integer> {
-    }
-
     /** Accumulator */
     public int a;
     /** Status register */
@@ -40,12 +34,12 @@ public class Km6280 {
 
     int lowClockMode;
 
-    public ReadHandler readByte;
-    WriterHandler writeByte;
+    public BiFunction<M_Hes.HESHES, Integer, Integer> /* ReadHandler */ readByte;
+    TriConsumer<M_Hes.HESHES, Integer, Integer> /* WriterHandler */ writeByte;
 
-    ReadHandler readMPR;
-    WriterHandler writeMPR;
-    WriterHandler write6270;
+    BiFunction<M_Hes.HESHES, Integer, Integer> /* ReadHandler */ readMPR;
+    TriConsumer<M_Hes.HESHES, Integer, Integer> /* WriterHandler */ writeMPR;
+    TriConsumer<M_Hes.HESHES, Integer, Integer> /* WriterHandler */ write6270;
 
     public enum Flags {
         C(0x01),

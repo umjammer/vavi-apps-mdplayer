@@ -156,7 +156,7 @@ public class M_Hes {
 
         private final KmEvent kmEvent = new KmEvent();
 
-        public int freqency;
+        public int frequency;
         public BiConsumer<Integer, Integer> huC6280Write;
         public Hes.HESDetector ld;
         private boolean disableSendChip = false;
@@ -247,7 +247,7 @@ public class M_Hes {
                 break;
             case 2:
                 switch (this.hesVdcAdr) {
-                case 5: // CR */
+                case 5: // CR
                     this.hesVdcCr = v;
                     break;
                 }
@@ -264,7 +264,7 @@ public class M_Hes {
                     this.hesVdcStatus = 0;
                     v = 0x20;
                 }
-                this.ctx.iRequest &= 0xffff_ffdf;// ~Km6280.IRQ.INT1;
+                this.ctx.iRequest &= 0xffff_ffdf; // ~Km6280.IRQ.INT1;
 //#if 0
 //                v = 0x20;	// Always VSYNC period
 //#endif
@@ -315,9 +315,9 @@ public class M_Hes {
                             this.hespcm.read.apply(a & 0xf);
                     default -> 0xff;
                 };
-                default:
             case 1: // VCE
             case 4: // PAD
+            default:
                 return 0xff;
             }
         }
@@ -372,10 +372,10 @@ public class M_Hes {
                     break;
                 }
                 break;
-            default:
             case 1: // VCE
             case 4: // PAD
             case 7:
+            default:
                 break;
             }
         }
@@ -399,15 +399,13 @@ public class M_Hes {
         }
 
         int readMprEvent(int a) {
-            int i;
-            for (i = 0; i < 8; i++) if ((a & (1 << i)) != 0) return this.mpr[i] & 0xff;
+            for (int i = 0; i < 8; i++) if ((a & (1 << i)) != 0) return this.mpr[i] & 0xff;
             return 0xff;
         }
 
         void writeMprEvent(int a, int v) {
-            int i;
             if (v < 0x80 && this.memMap[v] == null) return;
-            for (i = 0; i < 8; i++) if ((a & (1 << i)) != 0) this.mpr[i] = (byte) v;
+            for (int i = 0; i < 8; i++) if ((a & (1 << i)) != 0) this.mpr[i] = (byte) v;
         }
 
         void write6270_event(int a, int v) {
@@ -437,9 +435,8 @@ public class M_Hes {
 
         void copy_physical_address(int a, int l, byte[] p, /* ref */ int[] pP) {
             int page = a >> 13;
-            int w;
             if ((a & 0x1fff) != 0) {
-                w = 0x2000 - (a & 0x1fff);
+                int w = 0x2000 - (a & 0x1fff);
                 if (w > l) w = l;
                 if (w >= 0) System.arraycopy(p, pP[0], this.memMap[page], a & 0x1fff, w);
                 page++;
@@ -448,7 +445,7 @@ public class M_Hes {
                 l -= w;
             }
             while (l != 0) {
-                w = Math.min(l, 0x2000);
+                int w = Math.min(l, 0x2000);
                 if (w >= 0) System.arraycopy(p, pP[0], this.memMap[page], 0, w);
                 page++;
                 //p += w;
@@ -458,25 +455,24 @@ public class M_Hes {
         }
 
         private int km6280_exec(Km6280 ctx, int cycles) {
-            HESHES THIS_ = ctx.user;
-            int kmecycle;
-            kmecycle = ctx.clock = 0;
+            HESHES this_ = ctx.user;
+            int kmecycle = ctx.clock = 0;
             while (ctx.clock < cycles) {
-                if (THIS_.broken == 0) {
+                if (this_.broken == 0) {
 
-//logger.log(Level.TRACE, "pc:%4x s:%2x SPDAT0x1FF:%2x%2x",formatted(THIS_.ctx.pc, THIS_.ctx.s, THIS_.memMap[0xf8][0x1ff], THIS_.memMap[0xf8][0x1fe]));
+//logger.log(Level.TRACE, "pc:%4x s:%2x SPDAT0x1FF:%2x%2x",formatted(this_.ctx.pc, this_.ctx.s, this_.memMap[0xf8][0x1ff], this_.memMap[0xf8][0x1fe]));
                     // Execute 1op
                     ctx.K_EXEC();
 
-                    if (ctx.pc == THIS_.bp) {
-                        if (((THIS_.ctx.iRequest) & (THIS_.ctx.iMask ^ 0x3) & (Km6280.IRQ.INT1.ordinal() | Km6280.IRQ.TIMER.ordinal())) == 0)
-                            THIS_.broken = 1;
+                    if (ctx.pc == this_.bp) {
+                        if (((this_.ctx.iRequest) & (this_.ctx.iMask ^ 0x3) & (Km6280.IRQ.INT1.ordinal() | Km6280.IRQ.TIMER.ordinal())) == 0)
+                            this_.broken = 1;
                     }
                 } else {
                     int[] nextCount = new int[1];
                     // When you break, advance to the next event in one go.
-                    nextCount[0] = THIS_.kme.item[THIS_.kme.item[0].next].count;
-                    if (kmEvent.getTimer(THIS_.kme, 0, nextCount) != 0) {
+                    nextCount[0] = this_.kme.item[this_.kme.item[0].next].count;
+                    if (kmEvent.getTimer(this_.kme, 0, nextCount) != 0) {
                         // There is an event
                         if (ctx.clock + nextCount[0] < cycles)
                             ctx.clock += nextCount[0]; // There will be events during the period
@@ -488,7 +484,7 @@ public class M_Hes {
                     }
                 }
                 // Process Event
-                kmEvent.process(THIS_.kme, ctx.clock - kmecycle);
+                kmEvent.process(this_.kme, ctx.clock - kmecycle);
                 kmecycle = ctx.clock;
             }
             ctx.clock = 0;
@@ -496,16 +492,15 @@ public class M_Hes {
         }
 
         private void reset(NezPlay nezPlay) {
-            int i, initbreak;
             //int freq = NESAudioFrequencyGet(pNezPlay);
-            int freq = freqency;
+            int freq = frequency;
 
             //this.hessnd.reset(this.hessnd.ctx, HES_BASECYCLES, freq);
             this.hespcm.reset.accept(HES_BASECYCLES, freq);
             this.kmEvent.init(this.kme);
 
             // RAM CLEAR
-            for (i = 0xf8; i <= 0xfb; i++)
+            for (int i = 0xf8; i <= 0xfb; i++)
                 if (this.memMap[i] != null) {
                     //XMEMSET(this.memMap[i], 0, 0x2000);
                     this.memMap[i] = new byte[0x2000];
@@ -526,7 +521,7 @@ public class M_Hes {
             this.kmEvent.setEvent(this.kme, this.timer, HESHES::timerEvent, this);
 
             this.bp = this.playerRomAddr + 3;
-            for (i = 0; i < 8; i++) this.mpr[i] = this.firstMpr[i];
+            for (int i = 0; i < 8; i++) this.mpr[i] = this.firstMpr[i];
 
             this.broken = 0;
             this.cpsRem = this.cpsGap = this.totalCycles = 0;
@@ -557,7 +552,7 @@ public class M_Hes {
             this.setUpTimer();
 
             // request execute(5sec)
-            initbreak = 5 << 8;
+            int initbreak = 5 << 8;
 
             this.disableSendChip = true;
 
@@ -601,19 +596,18 @@ public class M_Hes {
         }
 
         private int load(NezPlay nezPlay, byte[] pData, int uSize) {
-            int i, p;
 //            XMEMSET(this., 0, sizeof(HESHES));
 //            this. = new HESHES();
 //            this..hessnd = 0;
 //            this..hespcm = 0;
-            for (i = 0; i < 0x100; i++) this.memMap[i] = null;
+            for (int i = 0; i < 0x100; i++) this.memMap[i] = null;
 
             if (uSize < 0x20) return Error.FORMAT.ordinal();
             nezPlay.song.startsongno = pData[5] + 1;
             nezPlay.song.songno = 256;
             nezPlay.song.channel = 2;
             nezPlay.song.extdevice = 0;
-            for (i = 0; i < 8; i++) this.firstMpr[i] = pData[8 + i];
+            for (int i = 0; i < 8; i++) this.firstMpr[i] = pData[8 + i];
             this.playerRomAddr = 0x1ff0;
             this.initAddr = getWordLE(pData, 0x06);
             nezPlay.song.initaddress = this.initAddr;
@@ -652,7 +646,7 @@ public class M_Hes {
                 return Error.SHORTOFMEMORY.ordinal();
             if (this.allocPhysicalAddress(0x00 << 13, 0x2000) == 0) // IPL-ROM
                 return Error.SHORTOFMEMORY.ordinal();
-            for (p = 0x10; p + 0x10 < uSize; p += 0x10 + (getDwordLE(pData, p + 4) > 0 ? getDwordLE(pData, p + 4) : uSize)) {
+            for (int p = 0x10; p + 0x10 < uSize; p += 0x10 + (getDwordLE(pData, p + 4) > 0 ? getDwordLE(pData, p + 4) : uSize)) {
                 if (getDwordLE(pData, p) == 0x41544144) { // 'DATA'
                     int a, l;
                     l = getDwordLE(pData, p + 4);
@@ -667,7 +661,7 @@ public class M_Hes {
             //this..hessnd = HESSoundAlloc();
             //if (this..hessnd == 0) return NESERR_SHORTOFMEMORY;
             this.s_head = new S_Hesad();
-            this.hespcm = s_head.HESAdPcmAlloc(s_head);
+            this.hespcm = s_head.allocHesAdpcm(s_head);
             if (this.hespcm == null) return Error.SHORTOFMEMORY.ordinal();
 
             return Error.NOERROR.ordinal();
@@ -699,9 +693,9 @@ public class M_Hes {
     }
 
     private int dump_MEM_PCE_bf(int menu, byte[] mem) {
-        int i;
         return switch (menu) {
             case 1 -> {
+                int i;
                 for (i = 0; i < 0x10000; i++)
                     mem[i] = (byte) memview_memread_hes(i);
                 yield i;

@@ -48,5 +48,4 @@ public class PrivateMd5 implements IMd5 {
     public void reset() {
         hd.reset();
     }
-
 }

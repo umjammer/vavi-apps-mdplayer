@@ -19,9 +19,9 @@ import com.github.kwhat.jnativehook.keyboard.NativeKeyEvent;
 import com.github.kwhat.jnativehook.keyboard.NativeKeyListener;
 import mdplayer.Setting;
 import mdplayer.lib.sid.libsidplayfp.builders.resid_builder.ReSidBuilder;
+import mdplayer.lib.sid.libsidplayfp.sidplayfp.PlaySidFp;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidConfig;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidTune;
-import mdplayer.lib.sid.libsidplayfp.sidplayfp.playSidFp;
 import vavi.util.Debug;
 
 import org.mockito.Mockito;
@@ -45,7 +45,7 @@ class SidTestProgram {
     private Thread playbackThread;
     private volatile boolean isPlaying = false;
 
-    private playSidFp engine;
+    private PlaySidFp engine;
     private SidTune tune;
     private volatile int validBuffers = 0;
 
@@ -112,7 +112,7 @@ Debug.print("countdown");
         Setting setting = mock(Setting.class, Mockito.RETURNS_DEEP_STUBS);
         when(setting.getOutputDevice().getSampleRate()).thenReturn(SamplingRate);
 
-        engine = new playSidFp(SamplingRate);
+        engine = new PlaySidFp(SamplingRate);
         engine.setRoms(null, null, null); // No ROMs for now
 
         ReSidBuilder rs = new ReSidBuilder("ReSid", setting.getOutputDevice().getSampleRate());

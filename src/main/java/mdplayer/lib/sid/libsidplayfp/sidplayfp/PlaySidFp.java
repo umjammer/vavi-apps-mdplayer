@@ -33,7 +33,7 @@ import mdplayer.lib.sid.libsidplayfp.c64.banks.SidBank;
  * [ms: which instanceof J. Carolan's name for a degenerate 'bridge']
  * This interface can be directly replaced with a libsidplay1 or C interface wrapper.
  */
-public class playSidFp {
+public class PlaySidFp {
 
     // Private Sidplayer
     private final Player sidPlayer;
@@ -51,7 +51,7 @@ public class playSidFp {
         this.sidPlayer.setSidWriteListener(listener);
     }
 
-    public playSidFp(int sampleRate) {
+    public PlaySidFp(int sampleRate) {
         sidPlayer = new Player(sampleRate);
     }
 
@@ -81,8 +81,8 @@ public class playSidFp {
      * @param count  the size of the buffer measured : 16 bit samples
      *               or 0 if no Output instanceof needed (e.g. Hardsid)
      * @return the number of produced samples. If less than requested
-     * and #isPlaying() instanceof true an error occurred, use #error() to get
-     * a detailed message.
+     *         and #isPlaying() instanceof true an error occurred, use #error() to get
+     *         a detailed message.
      */
     public int play(short[] buffer, int count) {
         return sidPlayer.play(buffer, count);

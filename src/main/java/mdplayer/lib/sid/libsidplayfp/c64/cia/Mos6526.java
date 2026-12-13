@@ -521,6 +521,3 @@ public class Mos6526 {
         tod.setPeriod(clock);
     }
 }
-
-
-

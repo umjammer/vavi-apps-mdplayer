@@ -161,5 +161,3 @@ class ChargenChecker extends RomChecker {
         add("cf32a93c0a693ed359a4f483ef6db53d", "C64 character generator (Japanese)");
     }
 }
-
-

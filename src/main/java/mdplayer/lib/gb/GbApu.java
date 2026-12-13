@@ -94,8 +94,9 @@ public class GbApu {
 
     // ----- GB_apu_output_t -----
 
-    private int sampleRate;
-    private double sampleCycles, cyclesPerSample;
+    private final int sampleRate;
+    private double sampleCycles;
+    private final double cyclesPerSample;
     private int cyclesSinceRender;
     private final int[] lastUpdate = new int[N_CHANNELS];
     private final short[] currentL = new short[N_CHANNELS], currentR = new short[N_CHANNELS];

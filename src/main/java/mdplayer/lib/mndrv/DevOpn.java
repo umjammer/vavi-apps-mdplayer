@@ -8,9 +8,9 @@ import mdplayer.lib.mndrv.MnWork.W_W;
 import mdplayer.lib.mndrv.MnWork.W_Ww;
 
 
-//
-// part of YM2608 - FM
-//
+/**
+ * part of YM2608 - FM
+ */
 public class DevOpn {
 
     public Reg reg;

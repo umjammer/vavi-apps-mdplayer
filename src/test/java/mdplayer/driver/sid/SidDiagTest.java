@@ -15,10 +15,10 @@ import mdplayer.lib.sid.libsidplayfp.builders.resid_builder.ReSid;
 import mdplayer.lib.sid.libsidplayfp.builders.resid_builder.ReSidBuilder;
 import mdplayer.lib.sid.libsidplayfp.builders.resid_builder.resid.Sid;
 import mdplayer.lib.sid.libsidplayfp.builders.resid_builder.resid.Voice;
+import mdplayer.lib.sid.libsidplayfp.sidplayfp.PlaySidFp;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidBuilder;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidConfig;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidTune;
-import mdplayer.lib.sid.libsidplayfp.sidplayfp.playSidFp;
 
 import org.mockito.Mockito;
 
@@ -47,7 +47,7 @@ class SidDiagTest {
         Setting setting = mock(Setting.class, Mockito.RETURNS_DEEP_STUBS);
         when(setting.getOutputDevice().getSampleRate()).thenReturn(SamplingRate);
 
-        playSidFp engine = new playSidFp(SamplingRate);
+        PlaySidFp engine = new PlaySidFp(SamplingRate);
         engine.setRoms(null, null, null);
 
         ReSidBuilder rs = new ReSidBuilder("ReSid", setting.getOutputDevice().getSampleRate());
@@ -73,7 +73,7 @@ class SidDiagTest {
             return;
         }
 
-        java.lang.reflect.Field sidobjsF = SidBuilder.class.getDeclaredField("sidobjs");
+        java.lang.reflect.Field sidobjsF = SidBuilder.class.getDeclaredField("sidObjs");
         sidobjsF.setAccessible(true);
         @SuppressWarnings("unchecked")
         List<SidEmu> sidobjs = (List<SidEmu>) sidobjsF.get(rs);

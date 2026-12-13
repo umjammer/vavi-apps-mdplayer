@@ -9,9 +9,7 @@ class SmartPtrBase<T> {
 
     public long ulint_smartpt;
 
-    SmartPtrBase(byte[] buffer,
-                 long bufferLen,
-                 boolean bufOwner /* = false */) {
+    SmartPtrBase(byte[] buffer, long bufferLen, boolean bufOwner /* = false */) {
         bufBegin = null;
         bufEnd = null;
         pBufCurrent = null;
@@ -145,9 +143,7 @@ class SmartPtrBase<T> {
     private final ByteBuffer dummy;
 
     public static class SmartPtr<T> extends SmartPtrBase {
-        public SmartPtr(byte[] buffer,
-                        long bufferLen,
-                        boolean bufOwner /* = false */) {
+        public SmartPtr(byte[] buffer, long bufferLen, boolean bufOwner /* = false */) {
             super(buffer, bufferLen, bufOwner);
         }
 

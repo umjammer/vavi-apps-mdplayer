@@ -59,10 +59,6 @@ public class MD5 {
     private final int[] tmpBuf = new int[16];
     private int[] x;
 
-    // TODO eliminate
-    private interface Md5Func extends TriFunction<Integer, Integer, Integer, Integer> {
-    }
-
     private static int rotateLeft(int x, int n) {
         n %= 32;
         return (x << n) | (x >>> (32 - n));
@@ -84,7 +80,7 @@ public class MD5 {
         return y ^ (x | ~z);
     }
 
-    private int set(Md5Func func, int[] a, int[] b, int[] c, int[] d, int k, int s, int Ti) {
+    private int set(TriFunction<Integer, Integer, Integer, Integer> /* Md5Func */ func, int[] a, int[] b, int[] c, int[] d, int k, int s, int Ti) {
         int t = a[0] + func.apply(b[0], c[0], d[0]) + x[k] + Ti;
         a[0] = rotateLeft(t, s) + b[0];
         return a[0];
@@ -188,14 +184,14 @@ public class MD5 {
             // On little-endian machines, we can process properly aligned data
             // without copying it.
             if ((data.get(0) & 3) == 0) {
-                /* data are properly aligned */
+                // data are properly aligned
                 x = new int[data.array().length / 4];
                 for (int i = 0; i < 64 / 4; i++) {
                     x[i] = (data.get(3 + i * 4) & 0xff) + ((data.get(2 + i * 4) & 0xff) << 8) +
                             ((data.get(1 + i * 4) & 0xff) << 16) + ((data.get(0 + i * 4) & 0xff) << 24);
                 }
             } else {
-                /* not aligned */
+                // not aligned
                 for (int i = 0; i < 64 / 4; i++) {
                     tmpBuf[i] = (data.get(3 + i * 4) & 0xff) + ((data.get(2 + i * 4) & 0xff) << 8) +
                             ((data.get(1 + i * 4) & 0xff) << 16) + ((data.get(0 + i * 4) & 0xff) << 24);
@@ -286,7 +282,7 @@ public class MD5 {
         a[0] = set(MD5::i, a, b, c, d, 4, 6, T61);
         d[0] = set(MD5::i, d, a, b, c, 11, 10, T62);
         c[0] = set(MD5::i, c, d, a, b, 2, 15, T63);
-        b[0] = set(MD5::i, b, c, d, a, 9, 21, T64);
+        b[0] = set(MD5::i, b, c, d, a, 9, 21,T64);
 
         // Then perform the following additions. (That instanceof increment each
         // of the four registers by the value it had before this block
@@ -307,13 +303,13 @@ public class MD5 {
         if (nBytes <= 0)
             return;
 
-        /* Update the message length. */
+        // Update the message length.
         count[1] += nBytes >> 29;
         count[0] += nBits;
         if (count[0] < nBits)
             count[1]++;
 
-        /* Process an initial block. */
+        // Process an initial block.
         ByteBuffer pBuf = ByteBuffer.wrap(buf);
         if (offset != 0) {
             int copy = (offset + nBytes > 64) ? (64 - offset) : nBytes;
@@ -327,11 +323,11 @@ public class MD5 {
             process(pBuf);
         }
 
-        /* Process full blocks. */
+        // Process full blocks.
         for (; left >= 64; p.position(p.position() + 64), left -= 64)
             process(p);
 
-        /* Process a final block. */
+        // Process a final block.
         if (left != 0)
             Mem.memcpy(pBuf, p, left);
     }
@@ -345,12 +341,12 @@ public class MD5 {
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         };
         byte[] data = new byte[8];
-        /* Save the length before padding. */
+        // Save the length before padding.
         for (int i = 0; i < 8; ++i)
             data[i] = (byte) ((count[i >> 2] >> ((i & 3) << 3)) & 0xff);
-        /* Pad to 56 bytes mod 64. */
+        // Pad to 56 bytes mod 64.
         append(pad, ((55 - (count[0] >> 3)) & 63) + 1);
-        /* Append the length. */
+        // Append the length.
         append(data, 8);
         for (int i = 0; i < 16; ++i)
             digest[i] = (byte) ((abcd[i >> 2] >> ((i & 3) << 3)) & 0xff);

@@ -11,9 +11,9 @@ import java.nio.file.Paths;
 
 import mdplayer.Setting;
 import mdplayer.lib.sid.libsidplayfp.builders.resid_builder.ReSidBuilder;
+import mdplayer.lib.sid.libsidplayfp.sidplayfp.PlaySidFp;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidConfig;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidTune;
-import mdplayer.lib.sid.libsidplayfp.sidplayfp.playSidFp;
 import vavi.util.Debug;
 
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
 class NoiseCheckTest {
 
     private static final int SamplingRate = 44100;
-    private playSidFp engine;
+    private PlaySidFp engine;
     private SidTune tune;
 
     @Test
@@ -115,7 +115,7 @@ class NoiseCheckTest {
         Setting setting = mock(Setting.class, Mockito.RETURNS_DEEP_STUBS);
         when(setting.getOutputDevice().getSampleRate()).thenReturn(SamplingRate);
 
-        engine = new playSidFp(SamplingRate);
+        engine = new PlaySidFp(SamplingRate);
         engine.setRoms(null, null, null);
 
         ReSidBuilder rs = new ReSidBuilder("ReSid", setting.getOutputDevice().getSampleRate());

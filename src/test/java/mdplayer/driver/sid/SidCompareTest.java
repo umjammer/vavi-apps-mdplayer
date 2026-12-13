@@ -10,9 +10,9 @@ import java.nio.file.Paths;
 import mdplayer.Setting;
 import mdplayer.lib.sid.Sid;
 import mdplayer.lib.sid.libsidplayfp.builders.resid_builder.ReSidBuilder;
+import mdplayer.lib.sid.libsidplayfp.sidplayfp.PlaySidFp;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidConfig;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidTune;
-import mdplayer.lib.sid.libsidplayfp.sidplayfp.playSidFp;
 
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.mockito.Mockito;
@@ -54,7 +54,7 @@ class SidCompareTest {
         Setting setting = mock(Setting.class, Mockito.RETURNS_DEEP_STUBS);
         when(setting.getOutputDevice().getSampleRate()).thenReturn(SamplingRate);
 
-        playSidFp engine = new playSidFp(SamplingRate);
+        PlaySidFp engine = new PlaySidFp(SamplingRate);
         engine.debug(false, null);
         engine.setRoms(null, null, null);
         ReSidBuilder rs = new ReSidBuilder("ReSid", setting.getOutputDevice().getSampleRate());
@@ -87,7 +87,7 @@ class SidCompareTest {
         renderToFile(sid.engine, buffers, out, "B");
     }
 
-    private static void renderToFile(playSidFp engine, int buffers, String out, String tag) throws Exception {
+    private static void renderToFile(PlaySidFp engine, int buffers, String out, String tag) throws Exception {
         // Audio.java calls render(buffer, 0, 4) repeatedly. Mimic that.
         int chunk = 4096; // Use larger chunk
         int totalShorts = buffers * 4096;

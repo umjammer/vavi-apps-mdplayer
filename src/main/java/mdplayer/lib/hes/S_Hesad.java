@@ -51,7 +51,7 @@ class S_Hesad extends KmifSoundDevice {
         }
     }
 
-    private void sndsynth(int[] p) {
+    private void synth(int[] p) {
         HesAdpcm sndp = (HesAdpcm) ctx;
         int[] pbf = new int[2];
         pbf[0] = 0;
@@ -84,7 +84,7 @@ class S_Hesad extends KmifSoundDevice {
         p[1] += (pbf[1] * ADPCM_VOLUME * sndp.volume / 0xff);
     }
 
-    private void sndreset(int clock, int freq) {
+    private void reset(int clock, int freq) {
         HesAdpcm sndp = (HesAdpcm) ctx;
         //XMEMSET(&sndp.pcmBuf, 0, sizeof(sndp.pcmBuf));
         sndp.pcmBuf = new byte[0x10000];
@@ -103,7 +103,7 @@ class S_Hesad extends KmifSoundDevice {
         //sndp.deltaDev.setInst(sndp.deltaDev,0,sndp->pcmBuf,0x100);
     }
 
-    private void sndwrite(int a, int v) {
+    private void write(int a, int v) {
         HesAdpcm sndp = (HesAdpcm) ctx;
         sndp.port[a & 15] = (byte) v;
         sndp.regs[a & 15] = (byte) v;
@@ -203,7 +203,7 @@ class S_Hesad extends KmifSoundDevice {
         }
     }
 
-    private int sndread(int a) {
+    private int read(int a) {
         HesAdpcm sndp = (HesAdpcm) ctx;
         return switch (a & 15) {
             case 0xa -> sndp.pcmBuf[sndp.readPtr++];
@@ -227,7 +227,7 @@ class S_Hesad extends KmifSoundDevice {
 
     private static final int LOG_BITS = 12;
 
-    private void sndvolume(int volume) {
+    private void volume(int volume) {
         HesAdpcm sndp = (HesAdpcm) ctx;
         volume = (volume << (LOG_BITS - 8)) << 1;
         sndp.common.masterVolume = volume;
@@ -235,15 +235,12 @@ class S_Hesad extends KmifSoundDevice {
         sndp.deltaDev.volume.accept(volume);
     }
 
-    private void sndrelease() {
+    private void release() {
         HesAdpcm sndp = (HesAdpcm) ctx;
 
         sndp.deltaDev.release.run();
 
-        if (sndp != null) {
-            //XFREE(sndp);
-            sndp = null;
-        }
+        sndp = null;
     }
 
     //private void setInst(Object ctx, int n, byte[] p, int l) { }
@@ -256,20 +253,19 @@ class S_Hesad extends KmifSoundDevice {
     //}
     // Register viewer settings up to here
 
-    public KmifSoundDevice HESAdPcmAlloc(S_Hesad s_hesad) {
+    public KmifSoundDevice allocHesAdpcm(S_Hesad s_hesad) {
         HesAdpcm sndp;
         //sndp = XMALLOC(sizeof(HESADPCM));
         sndp = new HesAdpcm();
-        if (sndp == null) return null;
         //XMEMSET(sndp, 0, sizeof(HESADPCM));
         sndp.kmif = s_hesad; // TODO vavi
         sndp.kmif.ctx = sndp;
-        sndp.kmif.release = this::sndrelease;
-        sndp.kmif.reset = this::sndreset;
-        sndp.kmif.synth = this::sndsynth;
-        sndp.kmif.volume = this::sndvolume;
-        sndp.kmif.write = this::sndwrite;
-        sndp.kmif.read = this::sndread;
+        sndp.kmif.release = this::release;
+        sndp.kmif.reset = this::reset;
+        sndp.kmif.synth = this::synth;
+        sndp.kmif.volume = this::volume;
+        sndp.kmif.write = this::write;
+        sndp.kmif.read = this::read;
         sndp.kmif.setInst = setInst;
 
         // Register viewer settings from here
@@ -282,10 +278,10 @@ class S_Hesad extends KmifSoundDevice {
         return sndp.kmif;
     }
 
-    private KmifSoundDevice YMDELTATPCMSoundAlloc(int ymdeltatpcm_type, byte[] pcmbuf) {
+    private KmifSoundDevice YMDELTATPCMSoundAlloc(int ymDeltatPcmType, byte[] pcmBuf) {
         int ram_size;
         YmDeltaTPcmSound_ sndp;
-        ram_size = switch (ymdeltatpcm_type) {
+        ram_size = switch (ymDeltatPcmType) {
             case 0 -> 32 * 1024;  // YMDELTATPCM_TYPE_Y8950
             case 1 -> 256 * 1024; // YMDELTATPCM_TYPE_YM2608
             case 3 -> 256 * 256;  // MSM5205
@@ -293,10 +289,9 @@ class S_Hesad extends KmifSoundDevice {
         };
         //sndp = XMALLOC(sizeof(ymDeltaTPcmSound) + ram_size);
         sndp = new YmDeltaTPcmSound_();
-        if (sndp == null) return null;
         sndp.ram_size = ram_size;
-        sndp.ymDeltaTPcm_type = ymdeltatpcm_type;
-        switch (ymdeltatpcm_type) {
+        sndp.ymDeltaTPcm_type = ymDeltatPcmType;
+        switch (ymDeltatPcmType) {
         case 0: // YMDELTATPCM_TYPE_Y8950:
             sndp.memShift = 2;
             break;
@@ -314,22 +309,22 @@ class S_Hesad extends KmifSoundDevice {
         S_Deltat delta = new S_Deltat();
         sndp.kmif = delta;
         sndp.kmif.ctx = sndp;
-        sndp.kmif.release = this::sndrelease;
-        sndp.kmif.synth = this::sndsynth;
-        sndp.kmif.volume = this::sndvolume;
-        sndp.kmif.reset = this::sndreset;
-        sndp.kmif.write = this::sndwrite;
-        sndp.kmif.read = this::sndread;
+        sndp.kmif.release = this::release;
+        sndp.kmif.synth = this::synth;
+        sndp.kmif.volume = this::volume;
+        sndp.kmif.reset = this::reset;
+        sndp.kmif.write = this::write;
+        sndp.kmif.read = this::read;
         sndp.kmif.setInst = this.setInst;
         // RAM
         //ram_size != 0 ? (byte[])(sndp + 1) : 0;
-        sndp.ramBuf = pcmbuf;
+        sndp.ramBuf = pcmBuf;
         sndp.ramMask = ram_size != 0 ? (ram_size - 1) : 0;
         // ROM
         sndp.romBuf = null;
         sndp.romMask = 0;
-        sndp.logtbl = Kmif_LogTable.logTableAddRef();
-        if (sndp.logtbl == null) {
+        sndp.logTbl = Kmif_LogTable.logTableAddRef();
+        if (sndp.logTbl == null) {
             sndp.releaseSound();
             return null;
         }

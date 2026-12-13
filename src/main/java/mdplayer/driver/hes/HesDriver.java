@@ -86,7 +86,7 @@ public class HesDriver extends BaseDriver {
 
         if (hes.nezPlay.HESLoad(dataBuf, dataBuf.length) != 0)
             throw new IllegalArgumentException("invalid hes data");
-        hes.nezPlay.heshes.freqency = Common.VGMProcSampleRate;
+        hes.nezPlay.heshes.frequency = Common.VGMProcSampleRate;
         hes.nezPlay.heshes.huC6280Write = (a, v) -> plugin.chipRegister.chip(HuC6280Chip.class).write(0, a & 0xf, v, EnmModel.VirtualModel);
         hes.nezPlay.heshes.ld = hes.ld;
         hes.nezPlay.song.songno = song + 1;
