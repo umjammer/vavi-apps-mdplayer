@@ -328,7 +328,7 @@ you can select a chip implementation variant by number.
  * ~~fuetrek adpcm, check rohm also~~
  * ~~vst, separate into new project (merge from arcoflex056)~~
  * ~~playlist undo deletion~~
- * [.fur](https://github.com/tildearrow/furnace/blob/master/papers/format.md)
+ * ~~[.fur](https://github.com/tildearrow/furnace/blob/master/papers/format.md)~~
 
 ---
 

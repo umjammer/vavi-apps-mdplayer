@@ -484,10 +484,8 @@ int SSR(int x, int y) {
         }
 
         public void releaseSound() {
-            if (this != null) {
-                YmDeltaTPcmSound_ s = this;
-                if (s.logtbl != null) Kmif_LogTable.release.accept(Kmif_LogTable.ctx);
-            }
+            YmDeltaTPcmSound_ s = this;
+            if (s.logtbl != null) Kmif_LogTable.release.accept(Kmif_LogTable.ctx);
         }
 
         void setInst(int n, byte[] p, int l) {

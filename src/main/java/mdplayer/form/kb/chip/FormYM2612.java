@@ -14,6 +14,7 @@ import java.awt.event.WindowListener;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.prefs.Preferences;
 
 import mdplayer.Audio;
@@ -644,7 +645,7 @@ public class FormYM2612 extends FormChipBase<FormYM2612.Params> {
     }
 
     private static Boolean drawChYM2612(FrameBuffer screen, int ch, Boolean om, Boolean nm, int tp) {
-        if (om == nm) {
+        if (Objects.equals(om, nm)) {
             return om;
         }
 
@@ -654,7 +655,7 @@ public class FormYM2612 extends FormChipBase<FormYM2612.Params> {
     }
 
     private static Boolean[] drawCh3YM2612(FrameBuffer screen, int ch, Boolean om, Boolean nm, boolean oe, boolean ne, int tp) {
-        if (om == nm && oe == ne) {
+        if (Objects.equals(om, nm) && oe == ne) {
             return new Boolean[] {om, oe};
         }
 
@@ -666,7 +667,7 @@ public class FormYM2612 extends FormChipBase<FormYM2612.Params> {
 
     private static Object[] drawCh6YM2612(FrameBuffer screen, int buff, int ot, int nt, Boolean om, Boolean nm, int otp, int ntp) {
         if (buff == 0) {
-            if (ot == nt && om == nm && otp == ntp) {
+            if (ot == nt && Objects.equals(om, nm) && otp == ntp) {
                 return new Object[] {ot, om, otp};
             }
         }
@@ -680,7 +681,7 @@ public class FormYM2612 extends FormChipBase<FormYM2612.Params> {
 
     private static Object[] drawCh6YM2612XGM(FrameBuffer screen, int buff, int ot, int nt, Boolean om, Boolean nm, int otp, int ntp) {
         if (buff == 0) {
-            if (ot == nt && om == nm && otp == ntp) {
+            if (ot == nt && Objects.equals(om, nm) && otp == ntp) {
                 return new Object[] {ot, om, otp};
             }
         }

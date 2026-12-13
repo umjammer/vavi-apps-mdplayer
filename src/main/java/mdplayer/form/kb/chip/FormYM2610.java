@@ -14,6 +14,7 @@ import java.awt.event.WindowListener;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.prefs.Preferences;
 
 import mdplayer.Audio;
@@ -563,7 +564,7 @@ public class FormYM2610 extends FormChipBase<FormYM2610.Params> {
     }
 
     private static Boolean drawChYM2610(FrameBuffer screen, int ch, Boolean om, Boolean nm, int tp) {
-        if (om == nm) {
+        if (Objects.equals(om, nm)) {
             return om;
         }
 
@@ -573,7 +574,7 @@ public class FormYM2610 extends FormChipBase<FormYM2610.Params> {
     }
 
     private static Boolean[] drawCh3YM2610(FrameBuffer screen, int ch, Boolean om, Boolean nm, boolean oe, boolean ne, int tp) {
-        if (om == nm && oe == ne) {
+        if (Objects.equals(om, nm) && oe == ne) {
             return new Boolean[] {om, oe};
         }
 
@@ -584,7 +585,7 @@ public class FormYM2610 extends FormChipBase<FormYM2610.Params> {
     }
 
     private static Boolean drawChYM2610Rhythm(FrameBuffer screen, int ch, Boolean om, Boolean nm, int tp) {
-        if (om == nm) {
+        if (Objects.equals(om, nm)) {
             return om;
         }
 

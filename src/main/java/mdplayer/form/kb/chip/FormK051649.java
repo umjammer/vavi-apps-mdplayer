@@ -15,6 +15,7 @@ import java.awt.event.WindowListener;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.prefs.Preferences;
 
 import mdplayer.Audio;
@@ -230,7 +231,7 @@ public class FormK051649 extends FormChipBase<FormK051649.Params> {
     }
 
     private static Boolean drawChK051649(FrameBuffer screen, int ch, Boolean om, Boolean nm, int tp) {
-        if (om == nm) {
+        if (Objects.equals(om, nm)) {
             return om;
         }
 

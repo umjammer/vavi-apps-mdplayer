@@ -344,7 +344,7 @@ public class MxDriver extends BaseDriver {
         checkMdx(mdx[0], mdxSize[0]);
         makePdxBuf(pdxFileName[0], pdx, pdxSize);
         if ((pdxFileName[0] != null && !pdxFileName[0].isEmpty()) && pdx[0] == null) {
-            logger.log(Level.WARNING, "pdxFileName: %s, pdx: %s".formatted(pdxFileName[0], pdx[0]));
+            logger.log(Level.WARNING, "pdxFileName: %s, pdx: null".formatted(pdxFileName[0]));
             throw new IllegalStateException("Failed to load PCM file [%s].".formatted(pdxFileName[0]));
         }
 

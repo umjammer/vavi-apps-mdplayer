@@ -15,6 +15,7 @@ import java.awt.event.WindowListener;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.prefs.Preferences;
 
 import mdplayer.Audio;
@@ -502,7 +503,7 @@ public class FormYMF262 extends FormChipBase<FormYMF262.Params> {
     }
 
     private static Boolean drawChYMF262(FrameBuffer screen, int ch, Boolean om, Boolean nm, int tp) {
-        if (om == nm) {
+        if (Objects.equals(om, nm)) {
             return om;
         }
         drawChYMF262_P(screen, 0, ch < 18 ? (8 + ch * 8) : (8 + 18 * 8), YMF262Ch[ch], nm == null ? false : nm, tp);

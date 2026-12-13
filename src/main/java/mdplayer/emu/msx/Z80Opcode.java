@@ -532,12 +532,12 @@ public final class Z80Opcode {
             return opcodeTableCB[n2];
 
         if (n1 == (byte) 0xdd) {
-            if (n2 != 0xcb) return opcodeTableDD[n2];
+            if ((n2 & 0xff) != 0xcb) return opcodeTableDD[n2];
             else return opcodeTableDDCB[n3];
         }
 
         if (n1 == (byte) 0xfd) {
-            if (n2 != 0xcb) return opcodeTableFD[n2];
+            if ((n2 & 0xff) != 0xcb) return opcodeTableFD[n2];
             else return opcodeTableFDCB[n3];
         }
 
