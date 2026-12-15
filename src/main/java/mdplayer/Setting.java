@@ -2658,6 +2658,27 @@ public class Setting implements Serializable, Cloneable {
             viewPos.put(id, a[0] + "," + a[1] + "," + a[2] + "," + a[3]);
         }
 
+        /** saved window sizes of views that can be resized, id -> "w,h" */
+        private Map<String, String> viewSize = new HashMap<>();
+
+        public Map<String, String> getViewSize() {
+            return viewSize;
+        }
+
+        public void setViewSize(Map<String, String> value) {
+            viewSize = value != null ? value : new HashMap<>();
+        }
+
+        /** the saved size of a view, or null when it has none yet */
+        public Dimension size(String id) {
+            int[] a = ints(viewSize.get(id), 2);
+            return a[0] > 0 && a[1] > 0 ? new Dimension(a[0], a[1]) : null;
+        }
+
+        public void setSize(String id, Dimension d) {
+            viewSize.put(id, d.width + "," + d.height);
+        }
+
         /** whether a provider view was open when the player exited */
         public boolean isOpen(String id, int chipId) {
             String s = viewOpen.get(id);
@@ -2741,6 +2762,7 @@ public class Setting implements Serializable, Cloneable {
 
             location.viewPos = new HashMap<>(this.viewPos);
             location.viewOpen = new HashMap<>(this.viewOpen);
+            location.viewSize = new HashMap<>(this.viewSize);
             location.playMode = this.playMode;
             location.masterFader = this.masterFader;
             location.playListLang = this.playListLang;
