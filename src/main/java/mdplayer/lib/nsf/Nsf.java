@@ -89,6 +89,11 @@ public class Nsf {
     public boolean useVrc7;
     public boolean useVrc6;
     public boolean useFds;
+    /**
+     * the "FDS write disable $8000" setting: the program may not write over $8000-$DFFF.
+     * It must not turn the FDS memory map off as a whole, see {@link #fdsWriteGuard}.
+     */
+    public boolean fdsWriteProtect8000;
     public boolean useFme7;
     public boolean useMmc5;
     public boolean useN106;
@@ -217,6 +222,21 @@ public class Nsf {
         //song = start - 1;
     }
 
+    /**
+     * Swallows the program's writes to $8000-$DFFF when {@link #fdsWriteProtect8000}.
+     * <p>
+     * NSFPlay (and the C# this is ported from) did that by turning the FDS mode of {@link NesBank} off, but
+     * that mode is also what switches the $6000/$7000 banks through $5FF6/$5FF7 and reads $6000-$7FFF out of
+     * the rip. Nazora Land Dai 2 Gou keeps its song data in $7000, banked in by $5FF7 at init: with the
+     * mode off every channel read zeros there and most songs were silent or ended after a few notes.
+     */
+    private static final Device fdsWriteGuard = new Device() {
+        @Override public void reset() {}
+        @Override public boolean write(int adr, int val, int id) { return 0x8000 <= adr && adr < 0xe000; }
+        @Override public boolean read(int adr, int[] val, int id) { return false; }
+        @Override public void setOption(int id, int val) {}
+    };
+
     public void init(int hpf_, int lpf_) {
         this.bank = new NesBank();
         this.mem = new NesMem();
@@ -323,6 +343,7 @@ public class Nsf {
             apuBus.attach(this.vrc7);
         }
 
+        if (useFds && fdsWriteProtect8000) layer.attach(fdsWriteGuard);
         if (bmax > 0) layer.attach(this.bank);
         layer.attach(this.mem);
 

@@ -201,12 +201,16 @@ public class NsfMdDriver extends NsfDriver {
             nsf.fds.setOption(0, setting.getNsf().getFDSLpf());
             nsf.fds.setOption(1, setting.getNsf().getFDS4085Reset() ? 1 : 0);
             nsf.mem.setFDSMode(write_enable);
-            nsf.bank.setFDSMode(write_enable);
+            // the bank's FDS mode is the $5FF6/$5FF7 banking and the $6000-$7FFF image, an FDS rip needs it
+            // whatever the setting says; the write protection is Nsf's guard
+            nsf.bank.setFDSMode(true);
+            nsf.fdsWriteProtect8000 = !write_enable;
             nsf.bank.setBankDefault(6, bankSwitch[6] & 0xff);
             nsf.bank.setBankDefault(7, bankSwitch[7] & 0xff);
         } else {
             nsf.mem.setFDSMode(false);
             nsf.bank.setFDSMode(false);
+            nsf.fdsWriteProtect8000 = false;
         }
         if (useN106()) {
             nsf.n106.setOption(0, setting.getNsf().getN160Serial() ? 1 : 0);

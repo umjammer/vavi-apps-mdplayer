@@ -2779,7 +2779,11 @@ public class Setting implements Serializable, Cloneable {
         private boolean _NESDutySwap = false;
         private int _FDSLpf = 2000;
         private boolean _FDS4085Reset = false;
-        private boolean _FDSWriteDisable8000 = true;
+        /**
+         * $6000-$DFFF is RAM on a real FDS: protecting $8000-$DFFF leaves many rips silent
+         * (Patlabor, Time Twist, Samurai Sword...), so it is off unless a broken rip needs it.
+         */
+        private boolean _FDSWriteDisable8000 = false;
         private boolean _DMCUnmuteOnReset = true;
         private boolean _DMCNonLinearMixer = true;
         private boolean _DMCEnable4011 = true;

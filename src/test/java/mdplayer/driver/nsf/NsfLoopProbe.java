@@ -47,6 +47,9 @@ class NsfLoopProbe {
     /** shorts per render() call: two samples, as the players do */
     static final int bufferSize = Integer.getInteger("nsf.buffer", 4);
 
+    /** prints the rms of every second rendered */
+    static final boolean RMS = Boolean.getBoolean("nsf.rms");
+
     static boolean nsfExists() {
         return Files.exists(Path.of(file));
     }
@@ -58,6 +61,7 @@ class NsfLoopProbe {
     public void probe() throws Exception {
         Setting setting = Setting.getInstance();
         setting.getOutputDevice().setDeviceType(Common.DEV_Null);
+        if (System.getProperty("nsf.fdsWriteDisable") != null) setting.getNsf().setFDSWriteDisable8000(Boolean.getBoolean("nsf.fdsWriteDisable"));
 
         FileFormat format = FileFormat.getFileFormat(file);
         format.load(Files.newInputStream(Path.of(file)), null);
@@ -88,9 +92,15 @@ class NsfLoopProbe {
         long nextReport = 0;
         long total = (long) rate * duration;
         boolean ended = false;
+        double rmsAcc = 0;
+        StringBuilder rmsLine = new StringBuilder("rms/s:");
         while (samples < total) {
             driver.render(buf, 0, buf.length);
             samples += buf.length / 2;
+            if (RMS) {
+                for (short v : buf) rmsAcc += (double) v * v;
+                if (samples % rate == 0) { rmsLine.append(' ').append((int) Math.sqrt(rmsAcc / (rate * 2))); rmsAcc = 0; }
+            }
             if (samples >= nextReport) {
                 nextReport += (long) rate * 10;
                 System.err.printf("t=%6.1fs time_in_ms=%7d bIdx=%9d wSpeed=%7d silent=%6d curLoop=%d stopped=%s%n",
@@ -106,6 +116,7 @@ class NsfLoopProbe {
                 break;
             }
         }
+        if (RMS) System.err.println(rmsLine);
         plugin.stop();
         plugin.close();
 
