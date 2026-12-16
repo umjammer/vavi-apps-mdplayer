@@ -1,0 +1,130 @@
+/*
+ * Copyright (c) 2026 by Naohide Sano, All rights reserved.
+ *
+ * Programmed by Naohide Sano
+ */
+
+package vavi.sound.visualizer.magnetosphereorig;
+
+import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
+import java.io.File;
+import javax.imageio.ImageIO;
+
+import com.sun.jna.Pointer;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+
+/**
+ * MagnetosphereOrigVisualizerTest.
+ *
+ * @author <a href="mailto:umjammer@gmail.com">Naohide Sano</a> (nsano)
+ * @version 0.00 2026-12-16 nsano initial version <br>
+ */
+@EnabledOnOs(OS.MAC)
+class MagnetosphereOrigVisualizerTest {
+
+    static Magnetosphere lib() {
+        try {
+            return Magnetosphere.getInstance();
+        } catch (UnsatisfiedLinkError e) {
+            assumeTrue(false, "no libMagnetosphereOrig.dylib: " + e.getMessage());
+            return null;
+        }
+    }
+
+    static long sum(int[] rgb) {
+        long sum = 0;
+        for (int p : rgb) sum += (p >> 16 & 0xff) + (p >> 8 & 0xff) + (p & 0xff);
+        return sum;
+    }
+
+    /** a tone lands in its own bin, scaled as the app's vDSP does, on its own channel */
+    @Test
+    void analyzerFindsTheTone() {
+        SpectrumAnalyzer a = new SpectrumAnalyzer();
+        float amp = 0.01f;
+        for (int i = 0; i < 2048; i++) a.push((float) Math.sin(2 * Math.PI * 64 * i / 1024.0) * amp, 0);
+        byte[] s = new byte[2 * SpectrumAnalyzer.BINS];
+        a.update(s, false);
+        int peak = 0;
+        for (int k = 0; k < SpectrumAnalyzer.BINS; k++) if ((s[k] & 0xff) > (s[peak] & 0xff)) peak = k;
+        assertEquals(64, peak);
+        // a hann window keeps a quarter of N: amp * N / 4 * SCALE
+        assertEquals(amp * 1024 / 4 * SpectrumAnalyzer.SCALE, s[peak] & 0xff, 1.5);
+        for (int k = 0; k < SpectrumAnalyzer.BINS; k++) assertEquals(0, s[SpectrumAnalyzer.BINS + k]);
+        int before = s[peak] & 0xff;
+        a.update(s, false); // nothing new: fades
+        assertEquals((int) (before * 0.9f), s[peak] & 0xff, 1);
+    }
+
+    /** renders frames in an offscreen context into tmp/magnetosphereorig.png */
+    @Test
+    void render() throws Exception {
+        Magnetosphere lib = lib();
+        int w = 640, h = 400;
+        try (OffscreenGL gl = new OffscreenGL(w, h)) {
+            Pointer e = lib.magnetosphere_create(w, h);
+            assertNotNull(e);
+            try {
+                lib.magnetosphere_setup_gl(e, false);
+                byte[] spectrum = new byte[2 * Magnetosphere.BINS];
+                for (int f = 0; f < 240; f++) {
+                    double beat = Math.pow(Math.max(0, Math.sin(f / 60.0 * 4.5)), 4);
+                    for (int k = 0; k < 255; k++) {
+                        int v = (int) (k < 32 ? (140 + 115 * beat) * Math.exp(-k * 0.06) : 30 * Math.random());
+                        spectrum[k] = spectrum[Magnetosphere.BINS + k] = (byte) Math.min(255, v);
+                    }
+                    lib.magnetosphere_update_spectrum(e, spectrum);
+                    lib.magnetosphere_render_frame(e, true);
+                }
+                BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+                int[] rgb = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+                gl.read(rgb);
+                new File("tmp").mkdirs();
+                ImageIO.write(image, "png", new File("tmp/magnetosphereorig.png"));
+                System.err.printf("mode %d, particles %d, gravities %d%n", lib.magnetosphere_get_mode(e),
+                        lib.magnetosphere_get_particle_count(e), lib.magnetosphere_get_gravity_count(e));
+                assertTrue(sum(rgb) > 0, "frame is black");
+            } finally {
+                lib.magnetosphere_destroy(e);
+            }
+        }
+    }
+
+    /** the component's own thread renders at its size, and a resize follows */
+    @Test
+    void component() throws Exception {
+        lib();
+        MagnetosphereOrigVisualizer v = new MagnetosphereOrigVisualizer();
+        v.setSize(480, 300);
+        v.start();
+        try {
+            for (int i = 0; i < 44100; i++) {
+                float s = (float) Math.sin(2 * Math.PI * 100 * i / 44100.0) * 0.3f;
+                v.push(s, s);
+            }
+            Thread.sleep(1000);
+            BufferedImage f = v.getFrame();
+            assertNotNull(f);
+            assertEquals(480, f.getWidth());
+            assertEquals(300, f.getHeight());
+
+            v.setSize(3200, 1800); // past MAX_SIZE: scaled to 1920 on the long side
+            Thread.sleep(500);
+            f = v.getFrame();
+            assertEquals(1920, f.getWidth());
+            assertEquals(1080, f.getHeight());
+            assertTrue(sum(((DataBufferInt) f.getRaster().getDataBuffer()).getData()) > 0, "frame is black");
+        } finally {
+            v.stop();
+        }
+    }
+}

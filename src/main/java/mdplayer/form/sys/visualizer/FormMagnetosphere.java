@@ -8,7 +8,6 @@ package mdplayer.form.sys.visualizer;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.GraphicsConfiguration;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Window;
@@ -108,21 +107,12 @@ public class FormMagnetosphere extends JFrame {
         if (isShowing() && !isFullScreen()) normalBounds = getBounds();
     }
 
-    /** macOS native fullscreen (the green button) gives the window the whole screen, menu bar too */
     boolean isFullScreen() {
-        GraphicsConfiguration gc = getGraphicsConfiguration();
-        return gc != null && getBounds().equals(gc.getBounds());
+        return MacFullScreen.isFullScreen(this);
     }
 
-    /** enters or leaves the macOS native fullscreen, as the green button does */
     void toggleFullScreen() {
-        try {
-            Class<?> c = Class.forName("com.apple.eawt.Application");
-            Object app = c.getMethod("getApplication").invoke(null);
-            c.getMethod("requestToggleFullScreen", Window.class).invoke(app, this);
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            logger.log(Level.WARNING, "cannot leave fullscreen, add --add-exports java.desktop/com.apple.eawt=ALL-UNNAMED: " + e);
-        }
+        MacFullScreen.toggle(this);
     }
 
     /** where and how large this was when not fullscreen, for the next open */
