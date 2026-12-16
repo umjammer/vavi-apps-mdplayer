@@ -173,4 +173,3 @@ public class P00 extends SidTuneBase {
         convertOldStyleSpeedToTables(0xffffffff, info.clockSpeed.ordinal());
     }
 }
-

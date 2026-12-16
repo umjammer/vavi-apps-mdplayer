@@ -12,14 +12,11 @@ public class KmEvent {
 
     private static final int KMEVENT_ITEM_MAX = 31; /**  MAX 255 */
 
-    public interface dlgProc extends TriConsumer<Event, Integer, M_Hes.HESHES> {
-    }
-
     public static class Item {
         // Direct access to members prohibited
         //public Object user;
         M_Hes.HESHES user;
-        dlgProc proc;
+        TriConsumer<Event, Integer, M_Hes.HESHES> /* dlgProc */ proc;
         /** Event occurrence time */
         public int count;
         /** Bidirectional Linked List */
@@ -130,7 +127,7 @@ public class KmEvent {
         return 1;
     }
 
-    public void setEvent(Event kme, int curid, dlgProc proc, M_Hes.HESHES user) {
+    public void setEvent(Event kme, int curid, TriConsumer<Event, Integer, M_Hes.HESHES> /* dlgProc */ proc, M_Hes.HESHES user) {
         kme.item[curid].proc = proc;
         kme.item[curid].user = user;
     }

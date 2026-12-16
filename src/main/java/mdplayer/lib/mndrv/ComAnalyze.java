@@ -5,9 +5,9 @@ import mdplayer.lib.mndrv.MnWork.Dw;
 import mdplayer.lib.mndrv.MnWork.W;
 
 
-//
-// part of track analyze
-//
+/**
+ * part of track analyze
+ */
 public class ComAnalyze {
 
     public Reg reg;

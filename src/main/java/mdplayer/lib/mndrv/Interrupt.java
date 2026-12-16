@@ -6,10 +6,11 @@ import mdplayer.lib.mndrv.MnWork.Dw;
 import mdplayer.lib.mndrv.MnWork.W;
 
 
-//
-// part of INTERRUPT MAIN
-//
+/**
+ * part of INTERRUPT MAIN
+ */
 class Interrupt {
+
     public Reg reg;
     public XMemory mm;
     public MnDrv mndrv;

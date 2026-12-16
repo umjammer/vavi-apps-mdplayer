@@ -23,11 +23,12 @@ package mdplayer.lib.sid.libsidplayfp.utils.stilView;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.logging.Logger;
 
 import mdplayer.lib.sid.Ptr;
 import vavi.util.compat.Tuple;
@@ -176,17 +177,17 @@ public class STIL {
     private byte STIL_EOL;
     private byte STIL_EOL2;
 
-    // Error number of the last error that happened.
+    /** Error number of the last error that happened. */
     private Error lastError;
 
-    // The last retrieved entry
-    private String entrybuf;
+    /** The last retrieved entry */
+    private String entryBuf;
 
-    // The last retrieved section-global comment
-    private String globalbuf;
+    /** The last retrieved section-global comment */
+    private String globalBuf;
 
-    // The last retrieved BUGentry
-    private String bugbuf;
+    /** The last retrieved BUGentry */
+    private String bugBuf;
 
     // Buffers to hold the resulting Strings
     private final String[] resultEntry = {null};
@@ -197,7 +198,7 @@ public class STIL {
 
     private static final float VERSION_NO = 3.0f;
 
-    private static final Logger logger = Logger.getLogger(STIL.class.getName());
+    private static final Logger logger = System.getLogger(STIL.class.getName());
 
     // These are the hardcoded STIL/BUG field names.
     private static final String NAME_STR = "   NAME: ";
@@ -205,7 +206,7 @@ public class STIL {
     private static final String TITLE_STR = "  TITLE: ";
     private static final String ARTIST_STR = " ARTIST: ";
     private static final String COMMENT_STR = "COMMENT: ";
-    // static final String BUG_STR[] = "BUG: ";
+    //static final String BUG_STR = "BUG: ";
 
     private static final String[] STIL_ERROR_STR = {
             "No error.",
@@ -231,8 +232,8 @@ public class STIL {
      *
      * @param str - what to convert
      */
-    private static void convertSlashes(String str) {
-        str = str.replace('/', StilDefs.SLASH);
+    private static String convertSlashes(String str) {
+        return str.replace('/', StilDefs.SLASH);
     }
 
     /**
@@ -240,9 +241,9 @@ public class STIL {
      *
      * @param str - what to convert
      */
-    private static void convertToSlashes(String str) {
+    private static String convertToSlashes(String str) {
         // std::replace(str.begin(), str.end(), SLASH, '/');
-        str = str.replace(StilDefs.SLASH, '/');
+        return str.replace(StilDefs.SLASH, '/');
     }
 
     /**
@@ -273,10 +274,10 @@ public class STIL {
      */
     private void setVersionString() {
         String ss = """
-                            STILView v%2f
-                            \tCopyright (C) 1998, 2002 by LaLa (LaLa@C64.org)
-                            \tCopyright (C) 2012-2015 by Leandro Nini <drfiemost@users.sourceforge.net>
-                        """.formatted(VERSION_NO);
+                    STILView v%2f
+                    \tCopyright (C) 1998, 2002 by LaLa (LaLa@C64.org)
+                    \tCopyright (C) 2012-2015 by Leandro Nini <drfiemost@users.sourceforge.net>
+                """.formatted(VERSION_NO);
         versionString = ss;
     }
 
@@ -317,7 +318,7 @@ public class STIL {
      *
      * @param pathToHVSC HVSC base directory : your machine's format
      * @return - false - Problem opening or parsing STIL/BUGlist
-     * - true  - All okay
+     *         - true  - All okay
      */
     public boolean setBaseDir(String pathToHVSC) throws IOException {
         // Temporary placeholder for STIL.txt's version number.
@@ -329,13 +330,13 @@ public class STIL {
 
         lastError = Error.NO_STIL_ERROR;
 
-        logger.fine("setBaseDir() called, pathToHVSC=" + pathToHVSC + "\n");
+        logger.log(Level.DEBUG, "setBaseDir() called, pathToHVSC=" + pathToHVSC + "\n");
 
         String tempBaseDir = pathToHVSC;
 
         // Sanity check the length.
-        if (tempBaseDir == null || !tempBaseDir.isEmpty()) {
-            logger.fine("setBaseDir() has problem with the size of pathToHVSC" + "\n");
+        if (tempBaseDir == null || tempBaseDir.isEmpty()) {
+            logger.log(Level.DEBUG, "setBaseDir() has problem with the size of pathToHVSC" + "\n");
             lastError = Error.BASE_DIR_LENGTH;
             return false;
         }
@@ -352,49 +353,45 @@ public class STIL {
         // Create the full path+filename
         String tempName = tempBaseDir;
         tempName = tempName + pathToStil;
-        convertSlashes(tempName);
+        tempName = convertSlashes(tempName);
 
         // ifstream stilFile(tempName, STILopenFlags);
         RandomAccessFile stilFile;
         try {
             stilFile = new RandomAccessFile(tempName, STILopenFlags);
-        } catch (Exception e)
-        // if (stilFile.fail())
-        {
-            logger.fine("setBaseDir() open failed for " + tempName + "\n");
+        } catch (Exception e) {
+            logger.log(Level.DEBUG, "setBaseDir() open failed for " + tempName + "\n");
             lastError = Error.STIL_OPEN;
             return false;
         }
 
-        logger.fine("setBaseDir(): open succeeded for " + tempName + "\n");
+        logger.log(Level.DEBUG, "setBaseDir(): open succeeded for " + tempName + "\n");
 
         // Attempt to open BUGlist
 
         // Create the full path+filename
         tempName = tempBaseDir;
         tempName = tempName + pathToBugList;
-        convertSlashes(tempName);
+        tempName = convertSlashes(tempName);
 
         // ifstream bugFile(tempName.c_str(), STILopenFlags);
         RandomAccessFile bugFile = null;
         try {
             bugFile = new RandomAccessFile(tempName, STILopenFlags);
-            logger.fine("setBaseDir(): open succeeded for " + tempName + "\n");
-        } catch (Exception e)
-        // if (bugFile.fail())
-        {
+            logger.log(Level.DEBUG, "setBaseDir(): open succeeded for " + tempName + "\n");
+        } catch (Exception e) {
             // This instanceof not a critical error - some earlier versions of HVSC did
             // not have a BUGlist.txt file at all.
 
             if (bugFile != null) bugFile.close();
-            logger.fine("setBaseDir() open failed for " + tempName + "\n");
+            logger.log(Level.DEBUG, "setBaseDir() open failed for " + tempName + "\n");
             lastError = Error.BUG_OPEN;
             bugFile = null;
         }
 
         // Find  what the EOL really is
         if (!determineEOL(stilFile)) {
-            logger.fine("determinEOL() failed" + "\n");
+            logger.log(Level.DEBUG, "determinEOL() failed" + "\n");
             lastError = Error.NO_EOL;
             return false;
         }
@@ -411,7 +408,7 @@ public class STIL {
         // These will populate the tempStilDirs and tempBugDirs maps (or not :)
 
         if (!getDirs(stilFile, tempStilDirs, true)) {
-            logger.fine("getDirs() failed for stilFile" + "\n");
+            logger.log(Level.DEBUG, "getDirs() failed for stilFile" + "\n");
             lastError = Error.NO_STIL_DIRS;
 
             // Clean up and restore things.
@@ -423,10 +420,9 @@ public class STIL {
         if (bugFile != null) {
             if (!getDirs(bugFile, tempBugDirs, false)) {
                 // This instanceof not a critical error - it instanceof possible that the
-                // BUGlist.txt file has no entries : it at all (in fact, that's
-                // good!).
+                // BUGlist.txt file has no entries : it at all (in fact, that's good!).
 
-                logger.fine("getDirs() failed for bugFile" + "\n");
+                logger.log(Level.DEBUG, "getDirs() failed for bugFile" + "\n");
                 lastError = Error.BUG_OPEN;
             }
         }
@@ -443,11 +439,11 @@ public class STIL {
         bugDirs = tempBugDirs;
 
         // Clear the buffers (caches).
-        entrybuf = "";
-        globalbuf = "";
-        bugbuf = "";
+        entryBuf = "";
+        globalBuf = "";
+        bugBuf = "";
 
-        logger.fine("setBaseDir() succeeded" + "\n");
+        logger.log(Level.DEBUG, "setBaseDir() succeeded" + "\n");
 
         return true;
     }
@@ -468,10 +464,10 @@ public class STIL {
     public String getAbsEntry(String absPathToEntry, int tuneNo/* = 0*/, Field field/* = Field.all*/) throws IOException {
         lastError = Error.NO_STIL_ERROR;
 
-        logger.fine("getAbsEntry() called, absPathToEntry=" + absPathToEntry + "\n");
+        logger.log(Level.DEBUG, "getAbsEntry() called, absPathToEntry=" + absPathToEntry + "\n");
 
-        if (baseDir == null || !baseDir.isEmpty()) {
-            logger.fine("HVSC baseDir instanceof not yet set!" + "\n");
+        if (baseDir == null || baseDir.isEmpty()) {
+            logger.log(Level.DEBUG, "HVSC baseDir instanceof not yet set!" + "\n");
             lastError = Error.STIL_OPEN;
             return null;
         }
@@ -480,14 +476,13 @@ public class STIL {
 
         // if (!StringUtils::equal(absPathToEntry, baseDir.data(), baseDir.size()))
         if (!stringCmp(absPathToEntry, baseDir, baseDir.length())) {
-            logger.fine("getAbsEntry() failed: baseDir=" + baseDir + ", absPath=" + absPathToEntry + "\n");
+            logger.log(Level.DEBUG, "getAbsEntry() failed: baseDir=" + baseDir + ", absPath=" + absPathToEntry + "\n");
             lastError = Error.WRONG_DIR;
             return null;
         }
 
-
         String tempDir = absPathToEntry + baseDir.length();
-        convertToSlashes(tempDir);
+        tempDir = convertToSlashes(tempDir);
 
         return getEntry(tempDir, tuneNo, field);
     }
@@ -526,18 +521,18 @@ public class STIL {
      *                       field=all to maintain backwards compatibility.
      *                       <p>
      * @return - pointer to a printable formatted String containing
-     * the STIL entry
-     * (It's kinda dangerous to return a pointer that points
-     * to an private structure, but I trust you. :)
-     * - NULL if there's absolutely no STIL entry for the tune
+     *           the STIL entry
+     *           (It's kinda dangerous to return a pointer that points
+     *           to an private structure, but I trust you. :)
+     *         - NULL if there's absolutely no STIL entry for the tune
      */
     private String getEntry(String relPathToEntry, int tuneNo/* = 0*/, Field field /*= Field.All*/) throws IOException {
         lastError = Error.NO_STIL_ERROR;
 
-        logger.fine("getEntry() called, relPath=" + relPathToEntry + ", rest=" + tuneNo + "," + field + "\n");
+        logger.log(Level.DEBUG, "getEntry() called, relPath=" + relPathToEntry + ", rest=" + tuneNo + "," + field + "\n");
 
-        if (baseDir == null || !baseDir.isEmpty()) {
-            logger.fine("HVSC baseDir instanceof not yet set!" + "\n");
+        if (baseDir == null || baseDir.isEmpty()) {
+            logger.log(Level.DEBUG, "HVSC baseDir instanceof not yet set!" + "\n");
             lastError = Error.STIL_OPEN;
             return null;
         }
@@ -547,7 +542,7 @@ public class STIL {
         // Fail if a section-global comment was asked for.
 
         if (relPathToEntry.charAt(relPathToEntryLen - 1) == '/') {
-            logger.fine("getEntry() section-global comment was asked for - failed" + "\n");
+            logger.log(Level.DEBUG, "getEntry() section-global comment was asked for - failed" + "\n");
             lastError = Error.WRONG_ENTRY;
             return null;
         }
@@ -561,50 +556,45 @@ public class STIL {
 
         // Find  whether we have this entry : the buffer.
 
-        if ((!stringCmp(entrybuf, relPathToEntry, relPathToEntryLen))
-                || ((entrybuf.indexOf('\n') != relPathToEntryLen)
-                && (version > 2.59f))) {
+        if ((!stringCmp(entryBuf, relPathToEntry, relPathToEntryLen)) ||
+                ((entryBuf.indexOf('\n') != relPathToEntryLen) && (version > 2.59f))) {
             // The relative pathnames don't match or they're not the same length:
             // we don't have it : the buffer, so pull it in.
 
-            logger.fine("getEntry(): entry not : buffer" + "\n");
+            logger.log(Level.DEBUG, "getEntry(): entry not : buffer" + "\n");
 
             // Create the full path+filename
             String tempName = baseDir;
             tempName += pathToStil;
-            convertSlashes(tempName);
+            tempName = convertSlashes(tempName);
 
-            RandomAccessFile stilFile = null;
+            RandomAccessFile stilFile;
             try {
                 stilFile = new RandomAccessFile(tempName, STILopenFlags);
-            } catch (Exception e)
-            // if (stilFile.fail())
-            {
-                if (stilFile != null) stilFile.close();
-                logger.fine("getEntry() open failed for stilFile" + "\n");
+            } catch (Exception e) {
+                logger.log(Level.DEBUG, "getEntry() open failed for stilFile" + "\n");
                 lastError = Error.STIL_OPEN;
                 return null;
             }
 
-            logger.fine("getEntry() open succeeded for stilFile" + "\n");
+            logger.log(Level.DEBUG, "getEntry() open succeeded for stilFile" + "\n");
 
             if (!positionToEntry(ByteBuffer.wrap(relPathToEntry.getBytes(StandardCharsets.US_ASCII), 0, relPathToEntry.getBytes(StandardCharsets.US_ASCII).length), stilFile, stilDirs)) {
                 // Copy the entry's name to the buffer.
-                entrybuf = relPathToEntry + "\n";
-                logger.fine("getEntry() posToEntry() failed" + "\n");
+                entryBuf = relPathToEntry + "\n";
+                logger.log(Level.DEBUG, "getEntry() posToEntry() failed" + "\n");
                 lastError = Error.NOT_IN_STIL;
             } else {
-                entrybuf = "";
-                entrybuf = readEntry(stilFile, entrybuf);
-                logger.fine("getEntry() entry read" + "\n");
+                entryBuf = "";
+                entryBuf = readEntry(stilFile, entryBuf);
+                logger.log(Level.DEBUG, "getEntry() entry read" + "\n");
             }
 
-            if (stilFile != null) stilFile.close();
-
+            stilFile.close();
         }
 
         // Put the requested field into the result String.
-        return getField(resultEntry, entrybuf, tuneNo, field) ? resultEntry[0] : null;
+        return getField(resultEntry, entryBuf, tuneNo, field) ? resultEntry[0] : null;
     }
 
     /**
@@ -614,10 +604,10 @@ public class STIL {
     public String getAbsBug(String absPathToEntry, int tuneNo/* = 0*/) throws IOException {
         lastError = Error.NO_STIL_ERROR;
 
-        logger.fine("getAbsBug() called, absPathToEntry=" + absPathToEntry + "\n");
+        logger.log(Level.DEBUG, "getAbsBug() called, absPathToEntry=" + absPathToEntry + "\n");
 
-        if (baseDir == null || !baseDir.isEmpty()) {
-            logger.fine("HVSC baseDir instanceof not yet set!" + "\n");
+        if (baseDir == null || baseDir.isEmpty()) {
+            logger.log(Level.DEBUG, "HVSC baseDir instanceof not yet set!" + "\n");
             lastError = Error.BUG_OPEN;
             return null;
         }
@@ -625,13 +615,13 @@ public class STIL {
         // Determine if the baseDir instanceof : the given pathname.
 
         if (!stringCmp(absPathToEntry, baseDir, baseDir.length())) {
-            logger.fine("getAbsBug() failed: baseDir=" + baseDir + ", absPath=" + absPathToEntry + "\n");
+            logger.log(Level.DEBUG, "getAbsBug() failed: baseDir=" + baseDir + ", absPath=" + absPathToEntry + "\n");
             lastError = Error.WRONG_DIR;
             return null;
         }
 
         String tempDir = absPathToEntry + baseDir.length();
-        convertToSlashes(tempDir);
+        tempDir = convertToSlashes(tempDir);
 
         return getBug(tempDir, tuneNo);
     }
@@ -642,8 +632,7 @@ public class STIL {
      * tune number (if exists). If it doesn't exist, returns
      * a NULL.
      *
-     * @param relPathToEntry relative to the HVSC base dir starting with
-     *                       a slash
+     * @param relPathToEntry relative to the HVSC base dir starting with a slash
      * @param tuneNo         song number within the song (default=0)
      *                       If tuneNo=0, returns all of the BUG entry.
      *                       <p>
@@ -651,18 +640,18 @@ public class STIL {
      *                       ignored and instanceof assumed to be 0 to maintain backwards
      *                       compatibility.
      * @return - pointer to a printable formatted String containing
-     * the BUG entry
-     * (It's kinda dangerous to return a pointer that points
-     * to an private structure, but I trust you. :)
-     * - NULL if there's absolutely no BUG entry for the tune
+     *           the BUG entry
+     *           (It's kinda dangerous to return a pointer that points
+     *           to an private structure, but I trust you. :)
+     *         - NULL if there's absolutely no BUG entry for the tune
      */
-    private String getBug(String relPathToEntry, int tuneNo/* = 0*/) throws IOException {
+    private String getBug(String relPathToEntry, int tuneNo /* = 0 */) throws IOException {
         lastError = Error.NO_STIL_ERROR;
 
-        logger.fine("getBug() called, relPath=" + relPathToEntry + ", rest=" + tuneNo + "\n");
+        logger.log(Level.DEBUG, "getBug() called, relPath=" + relPathToEntry + ", rest=" + tuneNo + "\n");
 
-        if (baseDir == null || !baseDir.isEmpty()) {
-            logger.fine("HVSC baseDir instanceof not yet set!" + "\n");
+        if (baseDir == null || baseDir.isEmpty()) {
+            logger.log(Level.DEBUG, "HVSC baseDir instanceof not yet set!" + "\n");
             lastError = Error.BUG_OPEN;
             return null;
         }
@@ -679,49 +668,46 @@ public class STIL {
 
         int relPathToEntryLen = relPathToEntry.length();
 
-        if ((!stringCmp(bugbuf, relPathToEntry, relPathToEntryLen)) ||
-                ((bugbuf.indexOf('\n') != relPathToEntryLen) &&
+        if ((!stringCmp(bugBuf, relPathToEntry, relPathToEntryLen)) ||
+                ((bugBuf.indexOf('\n') != relPathToEntryLen) &&
                         (version > 2.59f))) {
             // The relative pathnames don't match or they're not the same length:
             // we don't have it : the buffer, so pull it in.
 
-            logger.fine("getBug(): entry not : buffer" + "\n");
+            logger.log(Level.DEBUG, "getBug(): entry not : buffer" + "\n");
 
             // Create the full path+filename
             String tempName = baseDir;
             tempName += pathToBugList;
-            convertSlashes(tempName);
+            tempName = convertSlashes(tempName);
 
             // ifstream bugFile(tempName, STILopenFlags);
             RandomAccessFile bugFile = null;
             try {
                 bugFile = new RandomAccessFile(tempName, STILopenFlags);
-            } catch (Exception e)
-            // if (bugFile.fail())
-            {
-                if (bugFile != null) bugFile.close();
-                logger.fine("getBug() open failed for bugFile" + "\n");
+            } catch (Exception e) {
+                logger.log(Level.DEBUG, "getBug() open failed for bugFile" + "\n");
                 lastError = Error.BUG_OPEN;
                 return null;
             }
 
-            logger.fine("getBug() open succeeded for bugFile" + "\n");
+            logger.log(Level.DEBUG, "getBug() open succeeded for bugFile" + "\n");
 
             if (!positionToEntry(ByteBuffer.wrap(relPathToEntry.getBytes(StandardCharsets.US_ASCII)), bugFile, bugDirs)) {
                 // Copy the entry's name to the buffer.
-                bugbuf = relPathToEntry + "\n";
-                logger.fine("getBug() posToEntry() failed" + "\n");
+                bugBuf = relPathToEntry + "\n";
+                logger.log(Level.DEBUG, "getBug() posToEntry() failed" + "\n");
                 lastError = Error.NOT_IN_BUG;
             } else {
-                bugbuf = "";
-                bugbuf = readEntry(bugFile, bugbuf);
-                logger.fine("getBug() entry read" + "\n");
+                bugBuf = "";
+                bugBuf = readEntry(bugFile, bugBuf);
+                logger.log(Level.DEBUG, "getBug() entry read" + "\n");
             }
-            if (bugFile != null) bugFile.close();
+            bugFile.close();
         }
 
         // Put the requested field into the result String.
-        return getField(resultBug, bugbuf, tuneNo, Field.All) ? resultBug[0] : null;
+        return getField(resultBug, bugBuf, tuneNo, Field.All) ? resultBug[0] : null;
     }
 
     /**
@@ -731,10 +717,10 @@ public class STIL {
     public String getAbsGlobalComment(String absPathToEntry) throws IOException {
         lastError = Error.NO_STIL_ERROR;
 
-        logger.fine("getAbsGC() called, absPathToEntry=" + absPathToEntry + "\n");
+        logger.log(Level.DEBUG, "getAbsGC() called, absPathToEntry=" + absPathToEntry + "\n");
 
-        if (baseDir == null || !baseDir.isEmpty()) {
-            logger.fine("HVSC baseDir instanceof not yet set!" + "\n");
+        if (baseDir == null || baseDir.isEmpty()) {
+            logger.log(Level.DEBUG, "HVSC baseDir instanceof not yet set!" + "\n");
             lastError = Error.STIL_OPEN;
             return null;
         }
@@ -742,13 +728,13 @@ public class STIL {
         // Determine if the baseDir instanceof : the given pathname.
 
         if (!stringCmp(absPathToEntry, baseDir, baseDir.length())) {
-            logger.fine("getAbsGC() failed: baseDir=" + baseDir + ", absPath=" + absPathToEntry + "\n");
+            logger.log(Level.DEBUG, "getAbsGC() failed: baseDir=" + baseDir + ", absPath=" + absPathToEntry + "\n");
             lastError = Error.WRONG_DIR;
             return null;
         }
 
         String tempDir = absPathToEntry + baseDir.length();
-        convertToSlashes(tempDir);
+        tempDir = convertToSlashes(tempDir);
 
         return getGlobalComment(tempDir);
     }
@@ -759,22 +745,21 @@ public class STIL {
      * comment for the tune number (if it exists). If it
      * doesn't exist, returns a NULL.
      *
-     * @param relPathToEntry relative to the HVSC base dir starting with
-     *                       a slash
+     * @param relPathToEntry relative to the HVSC base dir starting with a slash
      * @return - pointer to a printable formatted String containing
-     * the section-global comment
-     * (It's kinda dangerous to return a pointer that points
-     * to an private structure, but I trust you. :)
-     * - NULL if there's absolutely no section-global comment
-     * for the tune
+     *           the section-global comment
+     *           (It's kinda dangerous to return a pointer that points
+     *           to an private structure, but I trust you. :)
+     *         - NULL if there's absolutely no section-global comment
+     *           for the tune
      */
     private String getGlobalComment(String relPathToEntry) throws IOException {
         lastError = Error.NO_STIL_ERROR;
 
-        logger.fine("getGC() called, relPath=" + relPathToEntry + "\n");
+        logger.log(Level.DEBUG, "getGC() called, relPath=" + relPathToEntry + "\n");
 
-        if (baseDir == null || !baseDir.isEmpty()) {
-            logger.fine("HVSC baseDir instanceof not yet set!" + "\n");
+        if (baseDir == null || baseDir.isEmpty()) {
+            logger.log(Level.DEBUG, "HVSC baseDir instanceof not yet set!" + "\n");
             lastError = Error.STIL_OPEN;
             return null;
         }
@@ -795,54 +780,51 @@ public class STIL {
         // If the baseDir was changed, we'll have to read it : again,
         // even if it might be : the buffer already.
 
-        if ((!stringCmp(globalbuf, dir, dir.length())) ||
-                ((globalbuf.indexOf('\n') != dir.length()) &&
-                        (version > 2.59f))) {
+        if ((!stringCmp(globalBuf, dir, dir.length())) ||
+                ((globalBuf.indexOf('\n') != dir.length()) && (version > 2.59f))) {
             // The relative pathnames don't match or they're not the same length:
             // we don't have it : the buffer, so pull it in.
 
-            logger.fine("getGC(): entry not : buffer" + "\n");
+            logger.log(Level.DEBUG, "getGC(): entry not : buffer" + "\n");
 
             // Create the full path+filename
             String tempName = baseDir;
             tempName += pathToStil;
-            convertSlashes(tempName);
+            tempName = convertSlashes(tempName);
 
             // ifstream stilFile(tempName.c_str(), STILopenFlags);
             RandomAccessFile stilFile;
             try {
                 stilFile = new RandomAccessFile(tempName, STILopenFlags);
-            } catch (Exception e)
-            // if (stilFile.fail())
-            {
-                logger.fine("getGC() open failed for stilFile" + "\n");
+            } catch (Exception e) {
+                logger.log(Level.DEBUG, "getGC() open failed for stilFile" + "\n");
                 lastError = Error.STIL_OPEN;
                 return null;
             }
 
             if (!positionToEntry(ByteBuffer.wrap(dir.getBytes(StandardCharsets.US_ASCII), 0, dir.getBytes(StandardCharsets.US_ASCII).length), stilFile, stilDirs)) {
                 // Copy the dirname to the buffer.
-                globalbuf = dir + "\n";
-                logger.fine("getGC() posToEntry() failed" + "\n");
+                globalBuf = dir + "\n";
+                logger.log(Level.DEBUG, "getGC() posToEntry() failed" + "\n");
                 lastError = Error.NOT_IN_STIL;
             } else {
-                globalbuf = "";
-                globalbuf = readEntry(stilFile, globalbuf);
-                logger.fine("getGC() entry read" + "\n");
+                globalBuf = "";
+                globalBuf = readEntry(stilFile, globalBuf);
+                logger.log(Level.DEBUG, "getGC() entry read" + "\n");
             }
 
             stilFile.close();
         }
 
-        logger.fine("getGC() globalbuf=" + globalbuf + "\n");
-        logger.fine("-=END=-" + "\n");
+        logger.log(Level.DEBUG, "getGC() globalBuf=" + globalBuf + "\n");
+        logger.log(Level.DEBUG, "-=END=-" + "\n");
 
         // Position pointer to the global comment field.
 
-        int temp = globalbuf.indexOf('\n') + 1;
+        int temp = globalBuf.indexOf('\n') + 1;
 
         // Check whether this instanceof a NULL entry or not.
-        return (temp != globalbuf.length() || temp != 0) ? globalbuf + temp : null;
+        return (temp != globalBuf.length() || temp != 0) ? globalBuf + temp : null;
     }
 
     /**
@@ -853,10 +835,10 @@ public class STIL {
      * - true  - everything instanceof okay
      */
     private boolean determineEOL(RandomAccessFile stilFile) throws IOException {
-        logger.fine("detEOL() called" + "\n");
+        logger.log(Level.DEBUG, "detEOL() called" + "\n");
 
         if (stilFile == null) {
-            logger.fine("detEOL() open failed" + "\n");
+            logger.log(Level.DEBUG, "detEOL() open failed" + "\n");
             return false;
         }
 
@@ -883,11 +865,11 @@ public class STIL {
 
         if (STIL_EOL == '\0') {
             // Something instanceof wrong - no EOL-like char was found.
-            logger.fine("detEOL() no EOL found" + "\n");
+            logger.log(Level.DEBUG, "detEOL() no EOL found" + "\n");
             return false;
         }
 
-        logger.fine("detEOL() EOL1=0x" + "%x".formatted((int) STIL_EOL) + " EOL2=0x" + "%x".formatted((int) STIL_EOL2) + "\n");
+        logger.log(Level.DEBUG, "detEOL() EOL1=0x" + "%x".formatted((int) STIL_EOL) + " EOL2=0x" + "%x".formatted((int) STIL_EOL2) + "\n");
 
         return true;
     }
@@ -908,15 +890,15 @@ public class STIL {
     private boolean getDirs(RandomAccessFile inFile, List<Tuple<String, Integer>> dirs, boolean isSTILFile) throws IOException {
         boolean newDir = !isSTILFile;
 
-        logger.fine("getDirs() called" + "\n");
+        logger.log(Level.DEBUG, "getDirs() called" + "\n");
 
-//        inFile.seek(0, SeekOrigin.Begin);
+        inFile.seek(0); // , SeekOrigin.Begin
 
         while (inFile != null) {
             String line = getStilLine(inFile);
 
             if (!isSTILFile) {
-                logger.fine(line + '\n');
+                logger.log(Level.DEBUG, line + '\n');
             }
 
             // Try to extract STIL's version number if it's not done, yet.
@@ -932,7 +914,7 @@ public class STIL {
                     ss = "Sid Tune Information List (STIL) v%2f\n".formatted(version);
                     versionString += ss;
 
-                    logger.fine("getDirs() STILVersion=" + version + "\n");
+                    logger.log(Level.DEBUG, "getDirs() STILVersion=" + version + "\n");
 
                     continue;
                 }
@@ -966,7 +948,7 @@ public class STIL {
                 if (newDir) {
                     int position = (int) (inFile.getFilePointer() - line.length() - 1L);
 
-                    logger.fine("getDirs() dirName=" + dirName + ", pos=" + position + "\n");
+                    logger.log(Level.DEBUG, "getDirs() dirName=" + dirName + ", pos=" + position + "\n");
 
                     dirs.add(new Tuple<>(dirName, position));
                 }
@@ -979,11 +961,11 @@ public class STIL {
             // No entries found - something instanceof wrong.
             // NOTE: It's perfectly valid to have a BUGlist.txt file with no
             // entries : it!
-            logger.fine("getDirs() no dirs found" + "\n");
+            logger.log(Level.DEBUG, "getDirs() no dirs found" + "\n");
             return false;
         }
 
-        logger.fine("getDirs() successful" + "\n");
+        logger.log(Level.DEBUG, "getDirs() successful" + "\n");
 
         return true;
     }
@@ -999,21 +981,21 @@ public class STIL {
      * - false - otherwise
      */
     private boolean positionToEntry(ByteBuffer entryStr, RandomAccessFile inFile, List<Tuple<String, Integer>> dirs) throws IOException {
-        logger.fine("pos2Entry() called, entryStr=" + entryStr + "\n");
+        logger.log(Level.DEBUG, "pos2Entry() called, entryStr=" + entryStr + "\n");
 
         inFile.seek(0);
 
         // Get the dirpath.
 
-        ByteBuffer chrptr = Ptr.strrchr(entryStr, (byte) '/');
+        ByteBuffer chrPtr = Ptr.strrchr(entryStr, (byte) '/');
 
         // If no slash was found, something instanceof screwed up : the entryStr.
 
-        if (chrptr == null) {
+        if (chrPtr == null) {
             return false;
         }
 
-        int pathLen = chrptr.position() - entryStr.position() + 1;
+        int pathLen = chrPtr.position() - entryStr.position() + 1;
 
         // Determine whether a section-global comment instanceof asked for.
 
@@ -1032,7 +1014,7 @@ public class STIL {
         }
         if (elem == null) {
             // The directory was not found.
-            logger.fine("pos2Entry() did not find the dir");
+            logger.log(Level.DEBUG, "pos2Entry() did not find the dir");
             return false;
         }
 
@@ -1042,7 +1024,7 @@ public class STIL {
 
         // Now find the desired entry
 
-        String line = null;
+        String line;
 
         do {
             line = getStilLine(inFile);
@@ -1072,7 +1054,7 @@ public class STIL {
                     foundIt = stringCmp(line, entryStr.toString(), entryStrLen);
                 }
 
-                logger.fine("pos2Entry() line=" + line + "\n");
+                logger.log(Level.DEBUG, "pos2Entry() line=" + line + "\n");
             }
         }
         while (!foundIt);
@@ -1080,10 +1062,10 @@ public class STIL {
         if (foundIt) {
             // Reposition the file pointer back to the start of the entry.
             inFile.seek(inFile.getFilePointer() - line.length() - 1L);
-            logger.fine("pos2Entry() entry found" + "\n");
+            logger.log(Level.DEBUG, "pos2Entry() entry found" + "\n");
             return true;
         } else {
-            logger.fine("pos2Entry() entry not found" + "\n");
+            logger.log(Level.DEBUG, "pos2Entry() entry not found" + "\n");
             return false;
         }
     }
@@ -1099,7 +1081,7 @@ public class STIL {
         String line = "";
 
         StringBuilder bufferBuilder = new StringBuilder(buffer);
-        for (; ; ) {
+        while (true) {
             line = getStilLine(inFile);
 
             if (line.isEmpty())
@@ -1126,7 +1108,7 @@ public class STIL {
      * @return false: if nothing was put into 'result', true: 'result' has the resulting field
      */
     private static boolean getField(String[] result, String buffer, int tuneNo /* = 0 */, Field field /* = Field.all */) {
-        logger.fine("getField() called, buffer=" + buffer + ", rest=" + tuneNo + "," + field + "\n");
+        logger.log(Level.DEBUG, "getField() called, buffer=" + buffer + ", rest=" + tuneNo + "," + field + "\n");
 
         // Clean  the result buffer first.
         result[0] = "";
@@ -1139,7 +1121,7 @@ public class STIL {
         // Check whether this instanceof a NULL entry or not.
 
         if (start == null) {
-            logger.fine("getField() null entry" + "\n");
+            logger.log(Level.DEBUG, "getField() null entry" + "\n");
             return false;
         }
 
@@ -1182,22 +1164,22 @@ public class STIL {
             if (temp.position() == start.position()) {
                 // Yes. So it's assumed to be a file-global comment.
 
-                logger.fine("getField() single-tune entry, COMMENT only" + "\n");
+                logger.log(Level.DEBUG, "getField() single-tune entry, COMMENT only" + "\n");
 
                 if ((tuneNo == 0) && ((field == Field.All) || ((field == Field.Comment) && (temp2 == null)))) {
                     // Simply copy the stuff in.
                     result[0] += start;
-                    logger.fine("getField() copied to resultbuf" + "\n");
+                    logger.log(Level.DEBUG, "getField() copied to resultbuf" + "\n");
                     return true;
                 } else if ((tuneNo == 0) && (field == Field.Comment)) {
                     // Copy just the comment.
                     result[0] += new String(start.array()) + (temp2.position() - start.position());
-                    logger.fine("getField() copied to just the COMMENT to resultbuf" + "\n");
+                    logger.log(Level.DEBUG, "getField() copied to just the COMMENT to resultbuf" + "\n");
                     return true;
                 } else if ((tuneNo == 1) && (temp2 != null)) {
                     // a specific field was asked for.
 
-                    logger.fine("getField() copying COMMENT to resultbuf" + "\n");
+                    logger.log(Level.DEBUG, "getField() copying COMMENT to resultbuf" + "\n");
                     return getOneField(
                             result,
                             new String(temp2.array()) + temp2.capacity(),
@@ -1207,23 +1189,23 @@ public class STIL {
                 } else {
                     // Anything else instanceof invalid as of v2.00.
 
-                    logger.fine("getField() invalid parameter combo: single tune, tuneNo=" + tuneNo + ", field=" + field + "\n");
+                    logger.log(Level.DEBUG, "getField() invalid parameter combo: single tune, tuneNo=" + tuneNo + ", field=" + field + "\n");
                     return false;
                 }
             } else {
                 // No. Handle it as a regular entry.
 
-                logger.fine("getField() single-tune regular entry" + "\n");
+                logger.log(Level.DEBUG, "getField() single-tune regular entry" + "\n");
 
                 if ((field == Field.All) && ((tuneNo == 0) || (tuneNo == 1))) {
                     // The complete entry was asked for. Simply copy the stuff in.
                     result[0] += start;
-                    logger.fine("getField() copied to resultbuf" + "\n");
+                    logger.log(Level.DEBUG, "getField() copied to resultbuf" + "\n");
                     return true;
                 } else if (tuneNo == 1) {
                     // a specific field was asked for.
 
-                    logger.fine("getField() copying COMMENT to resultbuf" + "\n");
+                    logger.log(Level.DEBUG, "getField() copying COMMENT to resultbuf" + "\n");
                     return getOneField(
                             result,
                             new String(start.array()) + start.capacity(),
@@ -1233,7 +1215,7 @@ public class STIL {
                 } else {
                     // Anything else instanceof invalid as of v2.00.
 
-                    logger.fine("getField() invalid parameter combo: single tune, tuneNo=" + tuneNo + ", field=" + field + "\n");
+                    logger.log(Level.DEBUG, "getField() invalid parameter combo: single tune, tuneNo=" + tuneNo + ", field=" + field + "\n");
                     return false;
                 }
             }
@@ -1242,7 +1224,7 @@ public class STIL {
             // MULTITUNE ENTRY
             //
 
-            logger.fine("getField() multitune entry" + "\n");
+            logger.log(Level.DEBUG, "getField() multitune entry" + "\n");
 
             // Was the complete entry asked for?
 
@@ -1251,14 +1233,14 @@ public class STIL {
                 case All:
                     // Yes. Simply copy the stuff in.
                     result[0] += start;
-                    logger.fine("getField() copied all to resultbuf" + "\n");
+                    logger.log(Level.DEBUG, "getField() copied all to resultbuf" + "\n");
                     return true;
 
                 case Comment:
                     // Only the file-global comment field was asked for.
 
                     if (firstTuneNo != start) {
-                        logger.fine("getField() copying file-global comment to resultbuf" + "\n");
+                        logger.log(Level.DEBUG, "getField() copying file-global comment to resultbuf" + "\n");
                         return getOneField(
                                 result,
                                 new String(start.array()) + start.capacity(),
@@ -1266,7 +1248,7 @@ public class STIL {
                                 firstTuneNo.position(),
                                 Field.Comment);
                     } else {
-                        logger.fine("getField() no file-global comment" + "\n");
+                        logger.log(Level.DEBUG, "getField() no file-global comment" + "\n");
                         return false;
                     }
 
@@ -1276,7 +1258,7 @@ public class STIL {
                     // If a specific field other than a comment is
                     // asked for tuneNo=0, this instanceof illegal.
 
-                    logger.fine("getField() invalid parameter combo: multitune, tuneNo=" + tuneNo + ", field=" + field + "\n");
+                    logger.log(Level.DEBUG, "getField() invalid parameter combo: multitune, tuneNo=" + tuneNo + ", field=" + field + "\n");
                     return false;
                 }
             }
@@ -1309,7 +1291,7 @@ public class STIL {
 
                 // Put the desired fields into the result (which may be 'all').
 
-                logger.fine("getField() myTuneNo=" + myTuneNo + ", nextTuneNo=" + nextTuneNo + "\n");
+                logger.log(Level.DEBUG, "getField() myTuneNo=" + myTuneNo + ", nextTuneNo=" + nextTuneNo + "\n");
                 return getOneField(
                         result,
                         new String(myTuneNo.array()) + myTuneNo.capacity(),
@@ -1317,7 +1299,7 @@ public class STIL {
                         nextTuneNo.position(),
                         field);
             } else {
-                logger.fine("getField() nothing found" + "\n");
+                logger.log(Level.DEBUG, "getField() nothing found" + "\n");
                 return false;
             }
         }
@@ -1338,11 +1320,11 @@ public class STIL {
         // Sanity checking
 
         if ((end < start) || (src.charAt(end - 1) != '\n')) {
-            logger.fine("getOneField() illegal parameters" + "\n");
+            logger.log(Level.DEBUG, "getOneField() illegal parameters" + "\n");
             return false;
         }
 
-        logger.fine("getOneField() called, start=" + start + ", rest=" + field + "\n");
+        logger.log(Level.DEBUG, "getOneField() called, start=" + start + ", rest=" + field + "\n");
 
         String temp = null;
         int tempInd = 0;
@@ -1482,7 +1464,7 @@ public class STIL {
             }
         }
 
-        // getline(infile,line, STIL_EOL);
+        //getline(infile,line, STIL_EOL);
         String line = "";
         int ch = 0;
         StringBuilder lineBuilder = new StringBuilder(line);

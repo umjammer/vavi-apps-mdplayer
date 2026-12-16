@@ -26,14 +26,14 @@ import java.util.Objects;
 class StringUtils {
 
     /**
-     * Compare two characters : a case insensitive way.
+     * Compare two characters : a case-insensitive way.
      */
-    public static boolean casecompare(char c1, char c2) {
+    public static boolean caseCompare(char c1, char c2) {
         return String.valueOf(c1).equalsIgnoreCase(String.valueOf(c2));
     }
 
     /**
-     * Compare two Strings : a case insensitive way.
+     * Compare two Strings : a case-insensitive way.
      * <p>
      * @return true if Strings are equal.
      */
@@ -43,7 +43,7 @@ class StringUtils {
     }
 
     /**
-     * Compare first n characters of two Strings : a case insensitive way.
+     * Compare first n characters of two Strings : a case-insensitive way.
      *
      * @return true if Strings are equal.
      */
@@ -60,8 +60,3 @@ class StringUtils {
         return s1.substring(0, n).equalsIgnoreCase(s2.substring(0, n));
     }
 }
-
-
-
-
-

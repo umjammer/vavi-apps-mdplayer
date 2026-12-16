@@ -5,7 +5,7 @@ public interface MnWork {
 
     int TRACK = 64;
 
-    // wavememory effect work structure
+    /** wavememory effect work structure */
     interface W_We {
         int start = 0;              // .ds.l    1        * Absolute starting address
         int loop_start = 4;         // .ds.l    1        * Loop starting point absolute address
@@ -42,7 +42,7 @@ public interface MnWork {
         int _work_size = 66;        // _wave_effect_work_size
     }
 
-    //wavememory work structure
+    /** wavememory work structure */
     interface W_W {
         int start = 0;                                              // .ds.l    1        * Absolute starting address
         int loop_start = start + 4;                                 // .ds.l    1        * Loop starting point absolute address
@@ -82,7 +82,7 @@ public interface MnWork {
         int _work_size = work + 1;                                  // _ww_work_size
     }
 
-    //LFO work structure
+    /** LFO work structure */
     interface W_L {
         int pattern = 0;                                            // .ds.b    1        * LFO pattern
         int count = pattern + 1;                                    // .ds.b    1        * LFO counter
@@ -105,7 +105,7 @@ public interface MnWork {
         int _work_size = bendwork + 2;                              // _lfo_work_size:
     }
 
-    // PCM work structure
+    /** PCM work structure */
     interface P {
         int NUM = 0;                                                // .ds.W    1
         int SEL = NUM + 2;                                          // .ds.b    1        * PCM Type
@@ -121,7 +121,7 @@ public interface MnWork {
 
     }
 
-    // track work structure
+    /** track work structure */
     interface W {
         int dataptr = 0;                                            // .ds.l    1        * $00 ! data pointer
         int voiceptr = dataptr + 4;                                 // .ds.l    1        * $04 ! Current tone pointer
@@ -379,7 +379,7 @@ public interface MnWork {
         int _track_work_size = we_pan_adrs + 4;                     // _track_work_size:
     }
 
-    // driver work structure
+    /** driver work structure */
     interface Dw {
                                                    // .offset    0
         int DRV_FLAG = 0;                          // .ds.b    1        * $00

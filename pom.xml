@@ -3,7 +3,7 @@
 
   <groupId>vavi</groupId>
   <artifactId>vavi-apps-mdplayer</artifactId>
-  <version>0.1.7</version>
+  <version>0.1.8</version>
 
   <profiles>
     <profile>
@@ -153,6 +153,7 @@
                   <jvmarg value="--add-opens=java.base/java.io=ALL-UNNAMED" />
                   <jvmarg value="--add-opens=java.base/sun.nio.ch=ALL-UNNAMED" />
                   <jvmarg value="--add-exports=java.desktop/com.sun.media.sound=ALL-UNNAMED" />
+                  <jvmarg value="--add-exports=java.desktop/com.apple.eawt=ALL-UNNAMED" />
                   <jvmarg value="-Djava.util.logging.config.file=${project.build.testOutputDirectory}/logging.properties" />
                   <!-- jvmarg value="-Dswing.defaultlaf=com.formdev.flatlaf.FlatLightLaf" / -->
                   <jvmarg value="-Dapple.laf.useScreenMenuBar=true" />
@@ -203,6 +204,7 @@
                   <jvmarg value="--add-opens=java.base/java.io=ALL-UNNAMED" />
                   <jvmarg value="--add-opens=java.base/sun.nio.ch=ALL-UNNAMED" />
                   <jvmarg line="--add-exports java.desktop/com.sun.media.sound=ALL-UNNAMED" />
+                  <jvmarg line="--add-exports java.desktop/com.apple.eawt=ALL-UNNAMED" />
                   <jvmarg value="-Djava.util.logging.config.file=${project.build.testOutputDirectory}/logging.properties" />
                   <jvmarg value="-Djava.awt.headless=true" />
                   <arg value="--seconds" />
@@ -241,6 +243,7 @@
                   <jvmarg value="--add-opens=java.base/java.io=ALL-UNNAMED" />
                   <jvmarg value="--add-opens=java.base/sun.nio.ch=ALL-UNNAMED" />
                   <jvmarg line="--add-exports java.desktop/com.sun.media.sound=ALL-UNNAMED" />
+                  <jvmarg line="--add-exports java.desktop/com.apple.eawt=ALL-UNNAMED" />
                   <jvmarg value="-Djava.util.logging.config.file=${project.build.testOutputDirectory}/logging.properties" />
                   <jvmarg value="-Djava.awt.headless=true" />
                   <arg value="--seconds" />
@@ -387,7 +390,7 @@
                       <Rsrc-Class-Path>./ ${rsrc.class.path}</Rsrc-Class-Path>
                       <!-- what the run profile passes on the command line -->
                       <Add-Opens>java.base/java.io java.base/sun.nio.ch</Add-Opens>
-                      <Add-Exports>java.desktop/com.sun.media.sound</Add-Exports>
+                      <Add-Exports>java.desktop/com.sun.media.sound java.desktop/com.apple.eawt</Add-Exports>
                     </manifestEntries>
                   </archive>
                 </configuration>
@@ -420,12 +423,13 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
-        <version>3.6.1</version>
+        <version>3.7.0</version>
         <configuration>
           <argLine>
             --add-opens=java.base/java.io=ALL-UNNAMED
             --add-opens=java.base/sun.nio.ch=ALL-UNNAMED
             --add-exports java.desktop/com.sun.media.sound=ALL-UNNAMED
+            --add-exports java.desktop/com.apple.eawt=ALL-UNNAMED
             -Djava.util.logging.config.file=src/test/resources/logging.properties
             -Dvavi.test.dev.null=@{dev.null}
             -Dmdplayer.variant.ymf262=@{mdplayer.variant.ymf262}
@@ -511,7 +515,7 @@
     <dependency>
       <groupId>com.github.umjammer</groupId> <!-- vavi / com.github.umjammer -->
       <artifactId>vavi-sound-mdsound</artifactId>
-      <version>0.0.33</version>
+      <version>0.0.34</version>
     </dependency>
     <dependency>
       <groupId>com.github.umjammer</groupId> <!-- vavi / com.github.umjammer -->
@@ -542,7 +546,7 @@
     <dependency>
       <groupId>com.github.umjammer</groupId> <!-- vavi / com.github.umjammer -->
       <artifactId>vavi-sound-pmd</artifactId>
-      <version>0.0.14</version>
+      <version>0.0.15</version>
       <exclusions>
         <exclusion> <!-- the local mdsound above -->
           <groupId>com.github.umjammer</groupId>
@@ -720,13 +724,13 @@
 <dependency>
   <groupId>org.json</groupId>
   <artifactId>json</artifactId>
-  <version>20260814</version>
+  <version>20261213</version>
   <scope>test</scope>
 </dependency>
 <dependency>
   <groupId>io.opentelemetry</groupId>
   <artifactId>opentelemetry-api</artifactId>
-  <version>1.68.0</version>
+  <version>1.69.0</version>
   <scope>test</scope>
 </dependency>
 <dependency>

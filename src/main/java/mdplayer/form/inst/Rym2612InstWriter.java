@@ -60,8 +60,8 @@ public class Rym2612InstWriter implements InstWriter {
         String patch_Name = "MDPlayer_%d";
         if (metaData != null) {
             String pn = metaData.getFirst(Tag.Title);
-            if (pn == null || !pn.isEmpty()) pn = metaData.getFirst(Tag.TitleJ);
-            if (pn != null && pn.isEmpty()) {
+            if (pn == null || pn.isEmpty()) pn = metaData.getFirst(Tag.TitleJ);
+            if (pn != null && !pn.isEmpty()) {
                 patch_Name = pn + "_%d";
             }
         }

@@ -61,7 +61,7 @@ public class SidTuneInfoImpl extends SidTuneInfo {
     private SidTuneInfoImpl(SidTuneInfoImpl s) {
     }
 
-    private static SidTuneInfoImpl opeEquel(SidTuneInfoImpl s) {
+    private static SidTuneInfoImpl opeEqual(SidTuneInfoImpl s) {
         return null;
     }
 

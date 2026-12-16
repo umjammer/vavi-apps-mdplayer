@@ -19,7 +19,7 @@ import vavi.util.compat.Tuple;
 import static java.lang.System.getLogger;
 
 
-// MnDrv is MXDRV (SHARP X68000 series) for YMF288
+/** MnDrv is MXDRV (SHARP X68000 series) for YMF288 */
 public class MnDrv {
 
     private static final Logger logger = getLogger(MnDrv.class.getName());

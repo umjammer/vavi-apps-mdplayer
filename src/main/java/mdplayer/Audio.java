@@ -53,6 +53,9 @@ public final class Audio {
     /** true when the render loop of {@link #play()} has exited */
     private volatile boolean renderStopped = true;
 
+    /** ends a chip-rendered song that has gone quiet, for drivers that cannot tell by themselves */
+    private final SilenceDetector silenceDetector = new SilenceDetector();
+
     private Audio() {
         Thread thread = new Thread(this::processRequest, "mdplayer-request-processor");
         thread.setDaemon(true);
@@ -176,6 +179,8 @@ logger.log(Level.DEBUG, "line: " + e.getType());
         plugin.fadeoutCounterV = 0.00001;
 
         plugin.oneTimeReset = false;
+
+        silenceDetector.reset(setting.getOutputDevice().getSampleRate());
 
 //logger.log(Level.TRACE, "stopped: " + audio.stopped + ", " + audio.hashCode());
 
@@ -426,6 +431,12 @@ logger.log(Level.INFO, "stop: " + plugin.stopped + ", " + hashCode());
             }
 
             int cnt = plugin.driverVirtual.render(buffer, offset, sampleCount);
+
+            // before the volume and the fade: the song itself has to be quiet, not the knob
+            if (!plugin.fadeout && silenceDetector.update(buffer, offset, sampleCount)) {
+logger.log(Level.DEBUG, "end: output silent for %.0fs".formatted(SilenceDetector.defaultSeconds));
+                plugin.fadeout = true;
+            }
 //logger.log(Level.TRACE, "sampleCount: " + sampleCount);
 
             // VST

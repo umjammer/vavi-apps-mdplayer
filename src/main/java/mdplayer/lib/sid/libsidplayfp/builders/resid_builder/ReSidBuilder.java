@@ -69,7 +69,7 @@ public class ReSidBuilder extends SidBuilder {
 
         for (count = 0; count < sids; count++) {
             try {
-                sidobjs.add(new ReSid(this, sampleRate));
+                sidObjs.add(new ReSid(this, sampleRate));
             }
             // Memory alloc failed?
             catch (Exception e) {
@@ -89,15 +89,14 @@ public class ReSidBuilder extends SidBuilder {
 
     @Override
     public void filter(boolean enable) {
-        for (SidEmu o : sidobjs) {
+        for (SidEmu o : sidObjs) {
             ((ReSid) o).filter(enable); // So that's what it means?
         }
     }
 
     public void bias(double dac_bias) {
-        for (SidEmu o : sidobjs) {
+        for (SidEmu o : sidObjs) {
             ((ReSid) o).bias(dac_bias); // So that's what it means?
         }
     }
 }
-

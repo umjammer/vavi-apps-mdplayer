@@ -200,8 +200,7 @@ public class O65Relocator {
 
         int mode = getWord(tmpBuf, 6);
         if ((mode & 0x2000) != 0 // 32 bit size not supported
-                || (mode & 0x4000) != 0) // pagewise relocation not supported
-        {
+                || (mode & 0x4000) != 0) { // pagewise relocation not supported
             return null;
         }
 

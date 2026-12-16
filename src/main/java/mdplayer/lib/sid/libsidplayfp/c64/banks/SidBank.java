@@ -43,7 +43,6 @@ public class SidBank implements IBank {
 
     public SidBank() {
         sid = NullSid.getInstance();
-
     }
 
     /**

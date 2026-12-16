@@ -25,42 +25,42 @@ package mdplayer.lib.sid.libsidplayfp.utils;
 @Deprecated
 public class GCryptMd5 implements IMd5 {
 
-    // private gcry_md_hd_t hd;
+    //private gcry_md_hd_t hd;
 
     public GCryptMd5() {
-        // if (gcry_check_version(GCRYPT_VERSION) == 0)
-        // throw md5Error();
-
-        // Disable secure memory.
-        // if (gcry_control(GCRYCTL_DISABLE_SECMEM, 0) != 0)
-        // throw md5Error();
-
-        // Tell Libgcrypt that initialization has completed.
-        // if (gcry_control(GCRYCTL_INITIALIZATION_FINISHED, 0) != 0)
-        // throw md5Error();
-
-        // if (gcry_md_open(&hd, GCRY_MD_MD5, 0) != 0)
-        // throw md5Error();
+//        if (gcry_check_version(GCRYPT_VERSION) == 0)
+//            throw md5Error();
+//
+//        // Disable secure memory.
+//        if (gcry_control(GCRYCTL_DISABLE_SECMEM, 0) != 0)
+//            throw md5Error();
+//
+//        // Tell Libgcrypt that initialization has completed.
+//        if (gcry_control(GCRYCTL_INITIALIZATION_FINISHED, 0) != 0)
+//            throw md5Error();
+//
+//        if (gcry_md_open(&hd, GCRY_MD_MD5, 0) != 0)
+//            throw md5Error();
     }
 
     @Override
     public void append(byte[] data, int nbytes) {
-        // gcry_md_write(hd, data, nbytes);
+        //cry_md_write(hd, data, nbytes);
     }
 
     @Override
     public void finish() {
-        // gcry_md_final(hd);
+        //gcry_md_final(hd);
     }
 
     @Override
     public byte[] getDigest() {
-        // return gcry_md_read(hd, 0);
+        //return gcry_md_read(hd, 0);
         return null;
     }
 
     @Override
     public void reset() {
-        // gcry_md_reset(hd);
+        //gcry_md_reset(hd);
     }
 }

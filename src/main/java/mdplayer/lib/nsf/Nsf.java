@@ -89,6 +89,11 @@ public class Nsf {
     public boolean useVrc7;
     public boolean useVrc6;
     public boolean useFds;
+    /**
+     * the "FDS write disable $8000" setting: the program may not write over $8000-$DFFF.
+     * It must not turn the FDS memory map off as a whole, see {@link #fdsWriteGuard}.
+     */
+    public boolean fdsWriteProtect8000;
     public boolean useFme7;
     public boolean useMmc5;
     public boolean useN106;
@@ -217,6 +222,46 @@ public class Nsf {
         //song = start - 1;
     }
 
+    /**
+     * Swallows the program's writes to $8000-$DFFF when {@link #fdsWriteProtect8000}.
+     * <p>
+     * NSFPlay (and the C# this is ported from) did that by turning the FDS mode of {@link NesBank} off, but
+     * that mode is also what switches the $6000/$7000 banks through $5FF6/$5FF7 and reads $6000-$7FFF out of
+     * the rip. Nazora Land Dai 2 Gou keeps its song data in $7000, banked in by $5FF7 at init: with the
+     * mode off every channel read zeros there and most songs were silent or ended after a few notes.
+     */
+    private static final Device fdsWriteGuard = new Device() {
+        @Override public void reset() {}
+        @Override public boolean write(int adr, int val, int id) { return 0x8000 <= adr && adr < 0xe000; }
+        @Override public boolean read(int adr, int[] val, int id) { return false; }
+        @Override public void setOption(int id, int val) {}
+    };
+
+    /** {@link #time_in_ms} of the program's last write to a sound register, see {@link #detectIdle} */
+    private int lastSoundWriteMs;
+
+    /** whether a write goes to a sound chip, not to RAM or a bank register */
+    private boolean isSoundWrite(int adr) {
+        if (0x4000 <= adr && adr <= 0x4013) return true; // apu, $4014 is oam dma
+        if (adr == 0x4015) return true;
+        if (useFds && 0x4040 <= adr && adr < 0x4098) return true;
+        if (useMmc5 && 0x5000 <= adr && adr < 0x5016) return true;
+        if (useN106 && (adr == 0x4800 || adr >= 0xf800)) return true;
+        // vrc6/vrc7/fme7 sit at $8000-, which is ram on the fds
+        return (useVrc6 || useVrc7 || useFme7 || useN106) && adr >= 0x8000 && !(useFds && adr < 0xe000);
+    }
+
+    /** sees every write on the cpu bus and remembers when the last one to a sound chip happened */
+    private final Device soundWriteWatch = new Device() {
+        @Override public void reset() {}
+        @Override public boolean write(int adr, int val, int id) {
+            if (isSoundWrite(adr)) lastSoundWriteMs = time_in_ms;
+            return false;
+        }
+        @Override public boolean read(int adr, int[] val, int id) { return false; }
+        @Override public void setOption(int id, int val) {}
+    };
+
     public void init(int hpf_, int lpf_) {
         this.bank = new NesBank();
         this.mem = new NesMem();
@@ -299,6 +344,7 @@ public class Nsf {
         ld = new LoopDetector.NESDetector(20);
         ld.reset();
         stack.attach(ld);
+        stack.attach(soundWriteWatch);
 
         apuBus.attach(this.apu);
         apuBus.attach(this.dmc);
@@ -323,6 +369,7 @@ public class Nsf {
             apuBus.attach(this.vrc7);
         }
 
+        if (useFds && fdsWriteProtect8000) layer.attach(fdsWriteGuard);
         if (bmax > 0) layer.attach(this.bank);
         layer.attach(this.mem);
 
@@ -356,6 +403,7 @@ public class Nsf {
         time_in_ms = 0;
         time_in_ms_rest = 0.0;
         playtime_detected = false;
+        lastSoundWriteMs = 0;
 
         Region region = getRegion(palNtsc);
         double speed;
@@ -595,6 +643,7 @@ private int CC;
         detectLoop();
         detectSilent();
         detectTimeout();
+        detectIdle();
         updateAtTrail.accept(playtime_detected);
 
 if (CC++ % INTERVAL == 0) { logger.log(Level.TRACE, "NSF: %d, %d, pc: %04x".formatted(out[0], out[1], this.cpu.p)); }
@@ -630,8 +679,33 @@ logger.log(Level.DEBUG, "end: gave up after %ds".formatted(maxPlayTimeMs / 1000)
 
     private static final int maxPlayTimeMs = 5 * 60 * 1000;
 
+    /**
+     * A jingle ripped out of a game can end on a note that holds by itself: Nazora Land Dai 2 Gou #20 stops
+     * its sequence with the triangle's linear counter on reload ($4008=$CF), which sounds until the game
+     * plays something else. Nothing repeats and nothing is silent, so only {@link #detectTimeout} would end
+     * it. The driver writing no sound register any more is the end then. Songs that pause between notes
+     * resume within a few seconds: 2.3 s at most over 356 start songs of a whole archive, and 4.25 s for
+     * Nazora Land #15's lone blips, so {@link #maxIdleMs} is twice that.
+     */
+    private void detectIdle() {
+        if (time_in_ms - lastSoundWriteMs > maxIdleMs && !playtime_detected) {
+logger.log(Level.DEBUG, "end: no sound register write for %ds".formatted(maxIdleMs / 1000));
+            playtime_detected = true;
+            updateAtDetectSilent.accept((long) time_in_ms * this.sampleRate / 1000);
+        }
+    }
+
+    private static final int maxIdleMs = 8 * 1000;
+
+    private static final long maxSilentSec = 6;
+
+    /**
+     * Ends the song after {@link #maxSilentSec} of flat output. It was 3 s, which cut songs that pause
+     * between notes: Nazora Land Dai 2 Gou #15 is a lone blip every 4.25 s, ~4 s of silence each. 6 s is
+     * what game-music-emu waits too.
+     */
     private void detectSilent() {
-        if (silent_length > sampleRate * 3L && !playtime_detected) {
+        if (silent_length > sampleRate * maxSilentSec && !playtime_detected) {
             playtime_detected = true;
             updateAtDetectSilent.accept((long) ld.getLoopEnd() * this.sampleRate / 1000);
         }

@@ -6,9 +6,9 @@ import mdplayer.lib.mndrv.MnWork.W;
 import mdplayer.lib.mndrv.MnWork.W_L;
 
 
-//
-// part of YM2608 - Psg
-//
+/**
+ * part of YM2608 - Psg
+ */
 public class DevPsg {
 
     public Reg reg;

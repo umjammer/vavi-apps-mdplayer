@@ -1,0 +1,101 @@
+/*
+ * Copyright (c) 2026 by Naohide Sano, All rights reserved.
+ *
+ * Programmed by Naohide Sano
+ */
+
+package vavi.sound.visualizer.magnetosphere;
+
+import java.awt.image.BufferedImage;
+import java.io.File;
+import javax.imageio.ImageIO;
+
+import com.sun.jna.Memory;
+import com.sun.jna.Pointer;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+
+/**
+ * MagnetosphereVisualizerTest.
+ *
+ * @author <a href="mailto:umjammer@gmail.com">Naohide Sano</a> (nsano)
+ * @version 0.00 2026-12-15 nsano initial version <br>
+ */
+@EnabledOnOs(OS.MAC)
+class MagnetosphereVisualizerTest {
+
+    @Test
+    void fftFindsTheTone() {
+        int n = 1024;
+        float[] re = new float[n], im = new float[n];
+        for (int i = 0; i < n; i++) re[i] = (float) Math.sin(2 * Math.PI * 64 * i / n);
+        SpectrumAnalyzer.fft(re, im);
+        int peak = 0;
+        double max = 0;
+        for (int k = 0; k < n / 2; k++) {
+            double m = re[k] * re[k] + im[k] * im[k];
+            if (m > max) { max = m; peak = k; }
+        }
+        assertEquals(64, peak);
+    }
+
+    /** a tone in the middle of the band lights the bins around it */
+    @Test
+    void analyzerFindsTheTone() {
+        SpectrumAnalyzer a = new SpectrumAnalyzer();
+        for (int i = 0; i < 2048; i++) a.push((float) Math.sin(2 * Math.PI * 64 * i / 1024.0) * 0.5f);
+        float[] s = new float[SpectrumAnalyzer.BINS];
+        a.update(s, false);
+        int peak = 0;
+        for (int k = 0; k < s.length; k++) if (s[k] > s[peak]) peak = k;
+        assertEquals(32, peak); // fft bin 64, two a bin
+        float before = s[peak];
+        a.update(s, false); // nothing new: fades
+        assertEquals(before * 0.9f, s[peak], 1e-3);
+    }
+
+    /** renders frames through JNA into tmp/magnetosphere.png */
+    @Test
+    void render() throws Exception {
+        MusicVisualizer lib;
+        try {
+            lib = MusicVisualizer.getInstance();
+        } catch (UnsatisfiedLinkError e) {
+            assumeTrue(false, "no libMusicVisualizer.dylib: " + e.getMessage());
+            return;
+        }
+        Pointer h = lib.mv_create_with_assets(System.getProperty(MagnetosphereVisualizer.ASSETS_PROPERTY));
+        assertNotNull(h);
+        try {
+            int w = 640, hh = 400;
+            Memory px = new Memory((long) w * hh * 4);
+            float[] spectrum = new float[256];
+            for (int f = 0; f < 240; f++) {
+                for (int k = 0; k < 256; k++) {
+                    spectrum[k] = (float) (k < 32 ? 200 * Math.abs(Math.sin(f * 0.2 + k * 0.1)) : 60 * Math.random());
+                }
+                assertEquals(1, lib.mv_render_rgba(h, px, w, hh, spectrum, spectrum.length));
+            }
+            BufferedImage image = new BufferedImage(w, hh, BufferedImage.TYPE_INT_RGB);
+            byte[] b = px.getByteArray(0, w * hh * 4);
+            long sum = 0;
+            for (int i = 0; i < w * hh; i++) {
+                int r = b[i * 4] & 0xff, g = b[i * 4 + 1] & 0xff, bl = b[i * 4 + 2] & 0xff;
+                image.setRGB(i % w, i / w, r << 16 | g << 8 | bl);
+                sum += r + g + bl;
+            }
+            new File("tmp").mkdirs();
+            ImageIO.write(image, "png", new File("tmp/magnetosphere.png"));
+            assertTrue(sum > 0, "frame is black");
+        } finally {
+            lib.mv_destroy(h);
+        }
+    }
+}

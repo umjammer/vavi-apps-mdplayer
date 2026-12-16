@@ -9,7 +9,7 @@ import mdplayer.chips.SidChip;
 import mdplayer.lib.sid.libsidplayfp.builders.resid_builder.ReSidBuilder;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidConfig;
 import mdplayer.lib.sid.libsidplayfp.sidplayfp.SidTune;
-import mdplayer.lib.sid.libsidplayfp.sidplayfp.playSidFp;
+import mdplayer.lib.sid.libsidplayfp.sidplayfp.PlaySidFp;
 import mdplayer.driver.BasePlugin;
 
 import org.junit.jupiter.api.Test;
@@ -56,7 +56,7 @@ class SidDiffTest {
         driver.init(EnmModel.VirtualModel, 0, 0, 1);
         
         // 2. Setup SidTestProgram engine
-        playSidFp engine = new playSidFp(44100);
+        PlaySidFp engine = new PlaySidFp(44100);
         engine.setRoms(null, null, null);
 
         ReSidBuilder rs = new ReSidBuilder("ReSid", 44100);

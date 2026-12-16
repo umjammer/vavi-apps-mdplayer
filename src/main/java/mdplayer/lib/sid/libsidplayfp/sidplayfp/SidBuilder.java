@@ -39,11 +39,11 @@ public class SidBuilder {
 
     protected String errorBuffer;
 
-    protected final List<SidEmu> sidobjs = new ArrayList<>();
+    protected final List<SidEmu> sidObjs = new ArrayList<>();
 
     protected boolean status;
 
-    static class applyParameter_LibsidplayfpReSID_bool {
+    static class ApplyParameter_LibsidplayfpReSID_bool {
         final boolean m_param;
 
         interface dlgM_method extends Consumer<Boolean> {
@@ -51,7 +51,7 @@ public class SidBuilder {
 
         final dlgM_method m_method;
 
-        public applyParameter_LibsidplayfpReSID_bool(dlgM_method method, boolean param) {
+        public ApplyParameter_LibsidplayfpReSID_bool(dlgM_method method, boolean param) {
             m_param = param;
             m_method = method;
         }
@@ -61,7 +61,7 @@ public class SidBuilder {
         }
     }
 
-    static class applyParameter_LibsidplayfpReSID_double {
+    static class ApplyParameter_LibsidplayfpReSID_double {
         final double m_param;
 
         interface dlgM_method extends Consumer<Double> {
@@ -69,7 +69,7 @@ public class SidBuilder {
 
         final dlgM_method m_method;
 
-        public applyParameter_LibsidplayfpReSID_double(dlgM_method method, double param) {
+        public ApplyParameter_LibsidplayfpReSID_double(dlgM_method method, double param) {
             m_param = param;
             m_method = method;
         }
@@ -91,7 +91,7 @@ public class SidBuilder {
      * @return number of used sids, 0 if none.
      */
     public int usedDevices() {
-        return sidobjs.size();
+        return sidObjs.size();
     }
 
     /**
@@ -167,7 +167,7 @@ public class SidBuilder {
     public SidEmu lock(EventScheduler scheduler, SidConfig.SidModel model) {
         status = true;
 
-        for (SidEmu it : sidobjs) {
+        for (SidEmu it : sidObjs) {
             SidEmu sid = it;
             if (sid.lock(scheduler)) {
                 sid.model(model);
@@ -188,7 +188,7 @@ public class SidBuilder {
      */
     public void unlock(SidEmu device) {
         SidEmu oldSe = null;
-        for (SidEmu se : sidobjs) {
+        for (SidEmu se : sidObjs) {
             if (oldSe != se) {
                 se.unlock();
             }
@@ -204,6 +204,6 @@ public class SidBuilder {
      * Remove all Sid emulations.
      */
     public void remove() {
-        sidobjs.clear();
+        sidObjs.clear();
     }
 }

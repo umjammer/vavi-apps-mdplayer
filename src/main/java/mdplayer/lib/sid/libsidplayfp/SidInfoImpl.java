@@ -59,7 +59,7 @@ public class SidInfoImpl extends SidInfo {
     private SidInfoImpl(SidInfoImpl s) {
     }
 
-    private static SidInfoImpl opeEquel(SidInfoImpl s) {
+    private static SidInfoImpl opeEqual(SidInfoImpl s) {
         return null;
     }
 

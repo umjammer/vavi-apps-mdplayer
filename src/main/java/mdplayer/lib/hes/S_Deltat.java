@@ -9,35 +9,14 @@ import vavi.util.compat.TriConsumer;
 
 class KmifSoundDevice {
 
-    interface dlgRelease extends Runnable {
-    }
-
-    interface dlgReset extends BiConsumer<Integer, Integer> {
-    }
-
-    interface dlgSynth extends Consumer<int[]> {
-    }
-
-    interface dlgVolume extends Consumer<Integer> {
-    }
-
-    interface dlgWrite extends BiConsumer<Integer, Integer> {
-    }
-
-    interface dlgRead extends Function<Integer, Integer> {
-    }
-
-    interface dlgSetinst extends TriConsumer<Integer, byte[], Integer> {
-    }
-
     Object ctx;
-    public dlgRelease release;
-    public dlgReset reset;
-    public dlgSynth synth;
-    dlgVolume volume;
-    public dlgWrite write;
-    public dlgRead read;
-    dlgSetinst setInst;
+    public Runnable /* dlgRelease */ release;
+    public BiConsumer<Integer, Integer> /* dlgReset */ reset;
+    public Consumer<int[]> /* dlgSynth */ synth;
+    Consumer<Integer> /* dlgVolume */ volume;
+    public BiConsumer<Integer, Integer> /* dlgWrite */ write;
+    public Function<Integer, Integer> /* dlgRead */ read;
+    TriConsumer<Integer, byte[], Integer> /* dlgSetinst */ setInst;
 }
 
 public class S_Deltat extends KmifSoundDevice {
@@ -50,10 +29,7 @@ public class S_Deltat extends KmifSoundDevice {
 
         static Object ctx;
 
-        interface dlgRelease extends Consumer<Object> {
-        }
-
-        static dlgRelease release;
+        static Consumer<Object> /* dlgRelease */ release;
         final int[] linearTbl = new int[(1 << LIN_BITS) + 1];
         final int[] logTbl = new int[1 << LOG_BITS];
 
@@ -74,18 +50,15 @@ public class S_Deltat extends KmifSoundDevice {
             }
         }
 
-        private void LogTableCalc() {
-            int i;
-            double a;
-            for (i = 0; i < (1 << LOG_BITS); i++) {
-                a = (1 << LOG_LIN_BITS) / Math.pow(2, i / (double) (1 << LOG_BITS));
+        private void calcLogTable() {
+            for (int i = 0; i < (1 << LOG_BITS); i++) {
+                double a = (1 << LOG_LIN_BITS) / Math.pow(2, i / (double) (1 << LOG_BITS));
                 this.logTbl[i] = (int) a;
             }
             this.linearTbl[0] = LOG_LIN_BITS << LOG_BITS;
-            for (i = 1; i < (1 << LIN_BITS) + 1; i++) {
-                int ua;
-                a = i << (LOG_LIN_BITS - LIN_BITS);
-                ua = (int) ((LOG_LIN_BITS - (Math.log(a) / Math.log(2))) * (1 << LOG_BITS));
+            for (int i = 1; i < (1 << LIN_BITS) + 1; i++) {
+                double a = i << (LOG_LIN_BITS - LIN_BITS);
+                int ua = (int) ((LOG_LIN_BITS - (Math.log(a) / Math.log(2))) * (1 << LOG_BITS));
                 this.linearTbl[i] = ua << 1;
             }
         }
@@ -96,7 +69,7 @@ public class S_Deltat extends KmifSoundDevice {
                     log_tables = new Kmif_LogTable();
                     ctx = log_tables;
                     release = Kmif_LogTable::logTableRelease;
-                    log_tables.LogTableCalc();
+                    log_tables.calcLogTable();
                 }
                 if (log_tables != null) log_tables_refcount++;
             }
@@ -104,13 +77,11 @@ public class S_Deltat extends KmifSoundDevice {
         }
 
         int logToLin(int l, int sft) {
-            int ret;
-            int ofs;
-            ofs = l + (sft << (LOG_BITS + 1));
+            int ofs = l + (sft << (LOG_BITS + 1));
             sft = ofs >> (LOG_BITS + 1);
             if (sft >= LOG_LIN_BITS) return 0;
             ofs = (ofs >> 1) & ((1 << LOG_BITS) - 1);
-            ret = logTbl[ofs] >> sft;
+            int ret = logTbl[ofs] >> sft;
             return (l & 1) != 0 ? -ret : ret;
         }
     }
@@ -125,7 +96,7 @@ public class S_Deltat extends KmifSoundDevice {
         };
 
         // For channel mask
-        public enum enmChMask { // If you change the order, it'll be horrible.
+        public enum ChMask { // If you change the order, it'll be horrible.
             DEV_2A03_SQ1,
             DEV_2A03_SQ2,
             DEV_2A03_TR,
@@ -200,7 +171,7 @@ public class S_Deltat extends KmifSoundDevice {
             DEV_MAX,
         }
 
-        private static int DivFix(int p1, int p2, int fix) {
+        private static int fixDiv(int p1, int p2, int fix) {
             int ret;
             ret = p1 / p2;
             p1 = p1 % p2;// p1 = p1 - p2 * ret;
@@ -219,16 +190,16 @@ public class S_Deltat extends KmifSoundDevice {
         private static final int PHASE_SHIFT = 16; // 16(fix)
 
         public KmifSoundDevice kmif;
-        public Kmif_LogTable logtbl;
+        public Kmif_LogTable logTbl;
 
-        static class YmDeltaTpcMsound_Common_Tag {
-            int mastervolume;
+        static class YmDeltaTPcmSound_Common_Tag {
+            int masterVolume;
             int step;
             int output;
             int cnt;
             int cps;
             int phase;
-            int deltan;
+            int deltaN;
             int scale;
             int mem;
             int play;
@@ -237,12 +208,12 @@ public class S_Deltat extends KmifSoundDevice {
             int level32;
             int key;
             int level;
-            int granuality;
+            int granularity;
             public int pad4_3;
             final byte[] regs = new byte[0x10];
         }
 
-        YmDeltaTpcMsound_Common_Tag common = new YmDeltaTpcMsound_Common_Tag();
+        YmDeltaTPcmSound_Common_Tag common = new YmDeltaTPcmSound_Common_Tag();
         byte[] romRamBuf;
         int romRamMask;
         public byte[] ramBuf;
@@ -323,8 +294,7 @@ public class S_Deltat extends KmifSoundDevice {
         }
 
         private int readRam() {
-            int v;
-            v = this.romRamBuf[(this.common.play >> 1) & this.romRamMask];
+            int v = this.romRamBuf[(this.common.play >> 1) & this.romRamMask];
             if ((this.common.play & 1) != 0)
                 v &= 0x0f;
             else
@@ -380,11 +350,10 @@ int SSR(int x, int y) {
 
         void synthSound(int[] p) {
             if (this.common.key != 0) {
-                int step;
                 this.common.cnt += this.common.cps;
-                step = this.common.cnt >> CPS_SHIFT;
+                int step = this.common.cnt >> CPS_SHIFT;
                 this.common.cnt &= (1 << CPS_SHIFT) - 1;
-                this.common.phase += step * this.common.deltan;
+                this.common.phase += step * this.common.deltaN;
                 step = this.common.phase >> PHASE_SHIFT;
                 this.common.phase &= (1 << PHASE_SHIFT) - 1;
                 if (step != 0) {
@@ -398,7 +367,7 @@ int SSR(int x, int y) {
                     }
                     this.common.output = SSR(this.common.output, 8 + 2);
                 }
-                if (chMask[enmChMask.DEV_ADPCM_CH1.ordinal()] != 0) {
+                if (chMask[ChMask.DEV_ADPCM_CH1.ordinal()] != 0) {
                     p[0] += this.common.output;
                     p[1] += this.common.output;
                 }
@@ -430,7 +399,7 @@ int SSR(int x, int y) {
                 break;
             case 0x02: // Start Address L
             case 0x03: // Start Address H
-                this.common.granuality = (v & 2) != 0 ? 1 : 4;
+                this.common.granularity = (v & 2) != 0 ? 1 : 4;
                 this.common.start = (((this.common.regs[3] & 0xff) << 8) + (this.common.regs[2] & 0xff)) << (this.memShift + 1);
                 this.common.mem = this.common.start;
                 break;
@@ -446,12 +415,12 @@ int SSR(int x, int y) {
                 break;
             case 0x09: // Delta-N L
             case 0x0a: // Delta-N H
-                this.common.deltan = ((this.common.regs[0xa] & 0xff) << 8) + (this.common.regs[0x9] & 0xff);
-                if (this.common.deltan < 0x100) this.common.deltan = 0x100;
+                this.common.deltaN = ((this.common.regs[0xa] & 0xff) << 8) + (this.common.regs[0x9] & 0xff);
+                if (this.common.deltaN < 0x100) this.common.deltaN = 0x100;
                 break;
             case 0x0b: // Level Control
                 this.common.level = v;
-                this.common.level32 = (this.common.level * this.logtbl.logToLin(this.common.mastervolume, Kmif_LogTable.LOG_LIN_BITS - 15)) >> 7;
+                this.common.level32 = (this.common.level * this.logTbl.logToLin(this.common.masterVolume, Kmif_LogTable.LOG_LIN_BITS - 15)) >> 7;
                 if (this.ymDeltaTPcm_type == 3) { // MSM5205
                     this.common.output = this.common.scale * this.common.level32;
                 } else {
@@ -468,24 +437,23 @@ int SSR(int x, int y) {
 
         void resetSound(int clock, int freq) {
             //XMEMSET(&sndp.common, 0, sizeof(sndp.common));
-            this.common = new YmDeltaTpcMsound_Common_Tag();
-            this.common.cps = DivFix(clock, 72 * freq, CPS_SHIFT);
+            this.common = new YmDeltaTPcmSound_Common_Tag();
+            this.common.cps = fixDiv(clock, 72 * freq, CPS_SHIFT);
             this.romRamBuf = (this.common.regs[1] & 1) != 0 ? this.romBuf : this.ramBuf;
             this.romRamMask = (this.common.regs[1] & 1) != 0 ? this.romMask : this.ramMask;
-            this.common.granuality = 4;
+            this.common.granularity = 4;
         }
 
         void volumeSound(int volume) {
             volume = (volume << (Kmif_LogTable.LOG_BITS - 8)) << 1;
-            this.common.mastervolume = volume;
-            this.common.level32 = (this.common.level * this.logtbl.logToLin(this.common.mastervolume, Kmif_LogTable.LOG_LIN_BITS - 15)) >> 7;
+            this.common.masterVolume = volume;
+            this.common.level32 = (this.common.level * this.logTbl.logToLin(this.common.masterVolume, Kmif_LogTable.LOG_LIN_BITS - 15)) >> 7;
             this.common.output = this.common.step * this.common.level32;
             this.common.output = SSR(this.common.output, 8 + 2);
         }
 
         public void releaseSound() {
-            YmDeltaTPcmSound_ s = this;
-            if (s.logtbl != null) Kmif_LogTable.release.accept(Kmif_LogTable.ctx);
+            if (this.logTbl != null) Kmif_LogTable.release.accept(Kmif_LogTable.ctx);
         }
 
         void setInst(int n, byte[] p, int l) {
@@ -535,7 +503,6 @@ int SSR(int x, int y) {
         };
         sndp = new YmDeltaTPcmSound_();
         sndp.ramBuf = new byte[ramSize];
-        if (sndp == null) return null;
         sndp.ram_size = ramSize;
         sndp.ymDeltaTPcm_type = ymDeltaTPcmType;
         sndp.memShift = switch (ymDeltaTPcmType) {
@@ -562,8 +529,8 @@ int SSR(int x, int y) {
         // ROM
         sndp.romBuf = null;
         sndp.romMask = 0;
-        sndp.logtbl = Kmif_LogTable.logTableAddRef();
-        if (sndp.logtbl == null) {
+        sndp.logTbl = Kmif_LogTable.logTableAddRef();
+        if (sndp.logTbl == null) {
             sndp.releaseSound();
             return null;
         }

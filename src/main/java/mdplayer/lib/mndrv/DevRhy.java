@@ -5,9 +5,9 @@ import mdplayer.lib.mndrv.MnWork.Dw;
 import mdplayer.lib.mndrv.MnWork.W;
 
 
-//
-// part of YM2608 - RHYTHM
-//
+/**
+ * part of YM2608 - RHYTHM
+ */
 class DevRhy {
 
     public Reg reg;
