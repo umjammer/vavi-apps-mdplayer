@@ -60,6 +60,8 @@ public class FormMagnetosphereOrig extends JFrame {
     /** takes the bounds once they stop changing: the fullscreen animation passes through others */
     private final Timer boundsSettle = new Timer(1000, e -> keepBounds());
 
+    private final SleepMode sleepMode = new SleepMode(this, view::setSleeping);
+
     /** pauses the player as the main window does, set by {@link #open} */
     private Runnable pause;
 
@@ -157,6 +159,7 @@ public class FormMagnetosphereOrig extends JFrame {
         normalBounds = getBounds();
 
         view.start();
+        sleepMode.opened();
         this.setVisible(true);
         view.requestFocusInWindow();
     }
@@ -168,6 +171,7 @@ public class FormMagnetosphereOrig extends JFrame {
         keepBounds();
         remember(Setting.getInstance().getLocation());
 
+        sleepMode.closed();
         view.stop();
         this.setVisible(false);
         this.dispose();
@@ -180,6 +184,7 @@ public class FormMagnetosphereOrig extends JFrame {
     public void start(Audio audio) {
         if (!view.isRunning()) return;
         view.reset();
+        sleepMode.started();
         this.setTitle(title(audio));
     }
 

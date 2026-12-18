@@ -57,6 +57,11 @@ public class FormFmdsp extends JFrame {
         }
     }
 
+    /** the source goes on following the song while asleep, only the drawing stops */
+    private final SleepMode sleepMode = new SleepMode(this, sleeping -> {
+        if (sleeping) fmdspVisualizerComponent.stop(); else fmdspVisualizerComponent.start();
+    });
+
     /** the player this window is showing, set by {@link #open} */
     private Audio audio;
     /** pauses the player as the main window does, set by {@link #open} */
@@ -143,11 +148,13 @@ public class FormFmdsp extends JFrame {
         fmdspListener = fmdspSource::update;
         audio.addGenericListener(fmdspListener);
         fmdspVisualizerComponent.start();
+        sleepMode.opened();
     }
 
     /** releases what {@link #open} took; does nothing when this is not open */
     public void close(Audio audio) {
         if (fmdspVisualizerComponent == null) return;
+        sleepMode.closed();
 
         if (fmdspListener != null) {
             audio.removeGenericListener(fmdspListener);
@@ -183,6 +190,7 @@ public class FormFmdsp extends JFrame {
      */
     public void start(Audio audio) {
         if (fmdspSource != null && audio.plugin != null) {
+            sleepMode.started();
             fmdspSource.reset();
             fmdspSource.bind(audio.plugin);
             fmdspSource.setFilename(audio.plugin.playingFileName);

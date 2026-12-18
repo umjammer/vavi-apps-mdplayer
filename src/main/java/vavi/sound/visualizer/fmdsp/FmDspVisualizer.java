@@ -639,6 +639,9 @@ public class FmDspVisualizer extends JComponent {
 
     /** Start the repaint timer. */
     public void start() {
+        // the time it stood still is not frames it was slow to draw
+        fpsT0 = System.nanoTime();
+        fpsFrames = 0;
         timer.start();
     }
 

@@ -100,7 +100,20 @@ public class MagnetosphereVisualizer extends JComponent {
                 if (onFailure != null) onFailure.run();
             }
         });
+        schedule();
+    }
+
+    private void schedule() {
         task = executor.scheduleAtFixedRate(this::frame, 0, 1_000_000 / FPS, TimeUnit.MICROSECONDS);
+    }
+
+    /**
+     * Stops or resumes making frames, between {@link #start} and {@link #stop}. Asleep the
+     * renderer is kept and the last frame stays up.
+     */
+    public void setSleeping(boolean sleeping) {
+        if (!running || sleeping == task.isCancelled()) return;
+        if (sleeping) task.cancel(false); else schedule();
     }
 
     /** stops rendering and frees the renderer; does nothing when it is not running */

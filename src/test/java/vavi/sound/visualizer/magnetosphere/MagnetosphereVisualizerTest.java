@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -96,6 +97,40 @@ class MagnetosphereVisualizerTest {
             assertTrue(sum > 0, "frame is black");
         } finally {
             lib.mv_destroy(h);
+        }
+    }
+
+    /** asleep no frame is made and the last one stays, awake they come again */
+    @Test
+    void sleepStopsTheFrames() throws Exception {
+        try {
+            MusicVisualizer.getInstance();
+        } catch (UnsatisfiedLinkError e) {
+            assumeTrue(false, "no library: " + e.getMessage());
+        }
+        MagnetosphereVisualizer v = new MagnetosphereVisualizer();
+        v.setSize(320, 200);
+        v.start();
+        try {
+            awaitOtherFrame(v, null);
+            v.setSleeping(true);
+            Thread.sleep(200); // one may have been under way
+            BufferedImage last = v.getFrame();
+            assertNotNull(last);
+            Thread.sleep(300);
+            assertSame(last, v.getFrame());
+            v.setSleeping(false);
+            awaitOtherFrame(v, last);
+        } finally {
+            v.stop();
+        }
+    }
+
+    private static void awaitOtherFrame(MagnetosphereVisualizer v, BufferedImage than) throws Exception {
+        long end = System.nanoTime() + 10_000_000_000L;
+        while (v.getFrame() == than) {
+            assertTrue(System.nanoTime() < end, "no frame");
+            Thread.sleep(1);
         }
     }
 }
