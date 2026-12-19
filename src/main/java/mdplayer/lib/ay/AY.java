@@ -308,7 +308,7 @@ public class AY {
         // n) Disable Z80 interrupts and set IM0 mode
         z80.setInterruptMode((byte) 0);
 
-        // o) Emulate resetting of AY chip
+        // o) Emulate resetting of AY chip (AyDriver does, the chip is on its side)
         // p) Start Z80 emulation
     }
 
