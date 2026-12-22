@@ -19,6 +19,7 @@ import org.junit.jupiter.api.condition.OS;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -159,6 +160,54 @@ class MagnetosphereOrigVisualizerTest {
         long end = System.nanoTime() + 10_000_000_000L;
         while (v.getFrame() == than) {
             assertTrue(System.nanoTime() < end, "no frame");
+            Thread.sleep(1);
+        }
+    }
+
+    /** what the keys set comes back in the next engine, whatever is in the globals by then */
+    @Test
+    void settingsComeBack() throws Exception {
+        lib();
+        assertNull(MagnetosphereOrigVisualizer.Settings.parse(null));
+        assertNull(MagnetosphereOrigVisualizer.Settings.parse("1,NaN,525,false,true"));
+        MagnetosphereOrigVisualizer v = new MagnetosphereOrigVisualizer();
+        v.setSize(320, 200);
+        // the engine's own at first
+        v.start(new MagnetosphereOrigVisualizer.Settings(0, 0.5f, 525, false, true));
+        v.setMode(3);
+        for (char c : "++aaapc".toCharArray()) v.keyPressed(c);
+        var expected = new MagnetosphereOrigVisualizer.Settings(3, 0.5f * 1.25f * 1.25f, 825, true, false);
+        awaitSettings(v, expected);
+        v.reset(); // a new song: no auto-cycle, the mode stays
+        String saved = v.getSettings().toString();
+        for (char c : "r--sssspcm".toCharArray()) v.keyPressed(c); // spoil the globals
+        v.stop();
+        assertEquals(125, v.getSettings().particles());
+        assertEquals(4, v.getSettings().mode());
+
+        v = new MagnetosphereOrigVisualizer();
+        v.setSize(320, 200);
+        v.start(MagnetosphereOrigVisualizer.Settings.parse(saved));
+        try {
+            awaitOtherFrame(v, null);
+            var s = v.getSettings();
+            assertEquals(expected.sensitivity(), s.sensitivity(), 1e-4);
+            assertEquals(expected, new MagnetosphereOrigVisualizer.Settings(s.mode(), expected.sensitivity(), s.particles(), s.slowMo(), s.autoCycle()));
+            // the particles followed here are the engine's: it makes them over the next frames
+            long end = System.nanoTime() + 10_000_000_000L;
+            while (Magnetosphere.getInstance().magnetosphere_get_particle_count(null) != 825) {
+                assertTrue(System.nanoTime() < end, "particles " + Magnetosphere.getInstance().magnetosphere_get_particle_count(null));
+                Thread.sleep(10);
+            }
+        } finally {
+            v.stop();
+        }
+    }
+
+    private static void awaitSettings(MagnetosphereOrigVisualizer v, MagnetosphereOrigVisualizer.Settings s) throws Exception {
+        long end = System.nanoTime() + 10_000_000_000L;
+        while (!s.equals(v.getSettings())) {
+            assertTrue(System.nanoTime() < end, "settings are " + v.getSettings());
             Thread.sleep(1);
         }
     }

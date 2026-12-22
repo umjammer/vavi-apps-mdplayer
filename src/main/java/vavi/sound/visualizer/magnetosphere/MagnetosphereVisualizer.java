@@ -50,6 +50,32 @@ public class MagnetosphereVisualizer extends JComponent {
     /** the render size is the component's, but no larger than this on its longer side */
     public static final int MAX_SIZE = 1920;
 
+    /**
+     * What the keys set and the music leaves alone. The palette and the sensitivity are not here:
+     * the engine changes the one on beats and steers the other by the loudness.
+     */
+    public record Settings(int mode, boolean nebula) {
+
+        /** {@code "mode,nebula"} */
+        @Override
+        public String toString() {
+            return mode + "," + nebula;
+        }
+
+        /** the reverse of {@link #toString}, null for null or a text that is not one */
+        public static Settings parse(String s) {
+            if (s == null) return null;
+            String[] a = s.split(",");
+            if (a.length != 2) return null;
+            try {
+                int mode = Integer.parseInt(a[0].trim());
+                return mode < 0 ? null : new Settings(mode, Boolean.parseBoolean(a[1].trim()));
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+    }
+
     private final SpectrumAnalyzer analyzer = new SpectrumAnalyzer();
     private final float[] spectrum = new float[SpectrumAnalyzer.BINS];
 
@@ -58,6 +84,10 @@ public class MagnetosphereVisualizer extends JComponent {
     private Memory pixels;
     private ScheduledExecutorService executor;
     private ScheduledFuture<?> task;
+    /** the nebula switch, which the library does not tell; on {@link #executor} only */
+    private boolean nebula;
+    /** written on {@link #executor} after each control */
+    private volatile Settings settings;
 
     /** the last finished frame, swapped with {@link #back} */
     private volatile BufferedImage front;
@@ -79,13 +109,20 @@ public class MagnetosphereVisualizer extends JComponent {
         this.onFailure = onFailure;
     }
 
+    /** {@link #start(Settings)} with the engine's own settings */
+    public void start() {
+        start(null);
+    }
+
     /**
      * Starts rendering; does nothing when it is running.
      *
+     * @param initial what {@link #getSettings} gave before, null for the engine's own
      * @throws UnsatisfiedLinkError when the library is nowhere
      */
-    public void start() {
+    public void start(Settings initial) {
         if (running) return;
+        settings = initial;
         MusicVisualizer lib = MusicVisualizer.getInstance();
         running = true;
         executor = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -98,7 +135,14 @@ public class MagnetosphereVisualizer extends JComponent {
             if (handle == null) {
                 logger.log(Level.ERROR, "mv_create failed: no Metal device or Magnetosphere assets");
                 if (onFailure != null) onFailure.run();
+                return;
             }
+            nebula = true; // a new renderer's
+            if (initial != null) {
+                lib.mv_set_mode(handle, initial.mode());
+                if (!initial.nebula()) toggleNebula(lib, handle);
+            }
+            settings = new Settings(lib.mv_get_mode(handle), nebula);
         });
         schedule();
     }
@@ -165,6 +209,11 @@ public class MagnetosphereVisualizer extends JComponent {
         analyzer.reset();
     }
 
+    /** the settings as they are now, or as they last were when stopped; null before the first start */
+    public Settings getSettings() {
+        return settings;
+    }
+
     /** the last finished frame, or null before the first one */
     public BufferedImage getFrame() {
         return front;
@@ -173,7 +222,7 @@ public class MagnetosphereVisualizer extends JComponent {
     public void cyclePalette() { call(MusicVisualizer::mv_cycle_palette); }
     public void cycleMode() { call(MusicVisualizer::mv_cycle_mode); }
     public void setMode(int mode) { call((lib, h) -> lib.mv_set_mode(h, mode)); }
-    public void toggleNebula() { call(MusicVisualizer::mv_toggle_nebula); }
+    public void toggleNebula() { call(this::toggleNebula); }
     public void burstParticles() { call(MusicVisualizer::mv_burst_particles); }
     public void randomizeOrbs() { call(MusicVisualizer::mv_randomize_orbs); }
     /** multiplies the sensitivity by {@code factor} */
@@ -183,7 +232,17 @@ public class MagnetosphereVisualizer extends JComponent {
     private void call(java.util.function.BiConsumer<MusicVisualizer, Pointer> c) {
         ScheduledExecutorService ex = executor;
         if (ex == null) return;
-        ex.execute(() -> { if (handle != null) c.accept(MusicVisualizer.getInstance(), handle); });
+        ex.execute(() -> {
+            if (handle == null) return;
+            MusicVisualizer lib = MusicVisualizer.getInstance();
+            c.accept(lib, handle);
+            settings = new Settings(lib.mv_get_mode(handle), nebula);
+        });
+    }
+
+    private void toggleNebula(MusicVisualizer lib, Pointer handle) {
+        lib.mv_toggle_nebula(handle);
+        nebula = !nebula;
     }
 
     @Override
