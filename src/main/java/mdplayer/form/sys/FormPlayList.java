@@ -711,9 +711,9 @@ public class FormPlayList extends JFrame {
         move(1);
     }
 
-    /** Sets the music driver type of the selected songs to the one on the menu item. */
+    /** Sets the music driver type of the selected songs to the menu item's action command, "-" for none. */
     private void tsmiA_Click(ActionEvent ev) {
-        String type = ((JMenuItem) ev.getSource()).getText();
+        String type = ((JMenuItem) ev.getSource()).getActionCommand();
         List<PlayList.Music> selected = selectedMusics();
         if (selected.isEmpty()) return;
         remember(selected);
@@ -1839,9 +1839,15 @@ public class FormPlayList extends JFrame {
         // typeSettingsToolStripMenuItem
         //
         menuItem(this.typeSettingsToolStripMenuItem, "typeSettingsToolStripMenuItem", "Set type");
+        JMenuItem none = new JMenuItem();
+        menuItem(none, "tsmiNone", "None");
+        none.setActionCommand("-");
+        none.addActionListener(this::tsmiA_Click);
+        this.typeSettingsToolStripMenuItem.add(none);
         for (char c = 'A'; c <= 'J'; c++) {
             JMenuItem item = new JMenuItem();
             menuItem(item, "tsmi" + c, String.valueOf(c));
+            item.setActionCommand(String.valueOf(c));
             item.addActionListener(this::tsmiA_Click);
             this.typeSettingsToolStripMenuItem.add(item);
         }
