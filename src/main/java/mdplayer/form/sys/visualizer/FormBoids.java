@@ -40,6 +40,11 @@ public class FormBoids extends JFrame {
     private ChipFmDspSource boidsSource;
     private GenericListener boidsListener;
 
+    /** the source goes on following the song while asleep, only the drawing stops */
+    private final SleepMode sleepMode = new SleepMode(this, sleeping -> {
+        if (sleeping) boidsVisualizerComponent.stop(); else boidsVisualizerComponent.start();
+    });
+
     /** the player this window is showing, set by {@link #open} */
     private Audio audio;
     /** pauses the player as the main window does, set by {@link #open} */
@@ -109,11 +114,13 @@ public class FormBoids extends JFrame {
         boidsListener = boidsSource::update;
         audio.addGenericListener(boidsListener);
         boidsVisualizerComponent.start();
+        sleepMode.opened();
     }
 
     /** releases what {@link #open} took; does nothing when this is not open */
     public void close(Audio audio) {
         if (boidsVisualizerComponent == null) return;
+        sleepMode.closed();
 
         if (boidsListener != null) {
             audio.removeGenericListener(boidsListener);
@@ -149,6 +156,7 @@ public class FormBoids extends JFrame {
      */
     public void start(Audio audio) {
         if (boidsSource != null && audio.plugin != null) {
+            sleepMode.started();
             boidsSource.reset();
             boidsSource.bind(audio.plugin);
             boidsSource.setFilename(audio.plugin.playingFileName);

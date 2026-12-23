@@ -101,6 +101,14 @@ public class ZxBeepReader extends ChipReader {
         if (chip == null) return;
         long flips = chip.flips[0];
         long counter = counter();
+        if (counter < windowCounter) {
+            // a new song: its counter starts over, while reset() ran with the last song's driver
+            // still bound. Left alone the window stays open until this song has played as long
+            // as that one had
+            windowFlips = flips;
+            windowCounter = counter;
+            return;
+        }
         if ((counter - windowCounter) / (double) Common.VGMProcSampleRate < WINDOW) return;
 
         sounding = flips > windowFlips;

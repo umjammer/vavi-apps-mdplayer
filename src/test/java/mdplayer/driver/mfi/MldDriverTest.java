@@ -43,6 +43,7 @@ import vavi.util.event.GenericEvent;
 import org.junit.jupiter.api.Test;
 
 import static mdplayer.driver.mfi.MldDriver.condition;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -370,6 +371,36 @@ System.err.printf("%s: adpcm %.1f dB against the notes%n", synth, db);
 System.err.println(chip + " → " + synth.getName());
                 assertEquals(best.getName(), synth.getName());
             }
+        }
+    }
+
+    /** its envelopes run on a counter all the voices share, asked for a part of a block they were chopped */
+    @Test
+    void fuetrekSoundsTheSameHoweverItIsRendered() throws Exception {
+        int[] whole = renderFuetrekChord(128);
+        assertTrue(java.util.Arrays.stream(whole).anyMatch(v -> Math.abs(v) > 100), "silent");
+        assertArrayEquals(whole, renderFuetrekChord(32));
+    }
+
+    /** four voices, held and then let go, rendered so many frames at a time */
+    private static int[] renderFuetrekChord(int frames) throws Exception {
+        try (MldSynth synth = new mdplayer.driver.mfi.synth.FuetrekMldSynth()) {
+            assumeTrue(synth.isAvailable(), synth.getRequirement());
+            synth.open();
+            int[] keys = {48, 55, 60, 64};
+            int half = 128 * 100;
+            int[] out = new int[half * 2];
+            int[] left = new int[frames], right = new int[frames];
+            for (int f = 0; f < out.length; f += frames) {
+                if (f == 0 || f == half) {
+                    for (int key : keys) {
+                        synth.getReceiver().send(new javax.sound.midi.ShortMessage(f == 0 ? 0x90 : 0x80, 0, key, 100), -1);
+                    }
+                }
+                synth.render(left, right, frames);
+                System.arraycopy(left, 0, out, f, frames);
+            }
+            return out;
         }
     }
 

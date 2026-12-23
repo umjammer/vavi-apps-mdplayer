@@ -46,6 +46,47 @@ public class MagnetosphereOrigVisualizer extends JComponent {
     /** the render size is the component's, but no larger than this on its longer side */
     public static final int MAX_SIZE = 1920;
 
+    /**
+     * What the keys set and the music leaves alone. The palette is not here: the engine changes
+     * it on beats.
+     *
+     * @param sensitivity the engine's sound multiplier
+     * @param particles the particles aimed at
+     * @param autoCycle whether a new song brings the next mode
+     */
+    public record Settings(int mode, float sensitivity, int particles, boolean slowMo, boolean autoCycle) {
+
+        /** the record's values in order, comma separated */
+        @Override
+        public String toString() {
+            return mode + "," + sensitivity + "," + particles + "," + slowMo + "," + autoCycle;
+        }
+
+        /** the reverse of {@link #toString}, null for null or a text that is not one */
+        public static Settings parse(String s) {
+            if (s == null) return null;
+            String[] a = s.split(",");
+            if (a.length != 5) return null;
+            try {
+                Settings r = new Settings(Integer.parseInt(a[0].trim()), Float.parseFloat(a[1].trim()),
+                        Integer.parseInt(a[2].trim()), Boolean.parseBoolean(a[3].trim()), Boolean.parseBoolean(a[4].trim()));
+                return r.mode < 0 || !(r.sensitivity > 0) || Float.isInfinite(r.sensitivity) ? null : r;
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+    }
+
+    /** the engine's particles at first and after r, a step of a/s, and the most it takes */
+    private static final int PARTICLES = 525, PARTICLES_STEP = 100, PARTICLES_MAX = 5000;
+    /** a step of +/- */
+    private static final float SENSITIVITY_STEP = 1.25f;
+
+    // What the library does not tell, followed key by key. Static as the engine's globals are:
+    // they outlive an engine.
+    private static int particles = PARTICLES;
+    private static boolean autoCycle = true;
+
     private final SpectrumAnalyzer analyzer = new SpectrumAnalyzer();
     private final byte[] spectrum = new byte[2 * SpectrumAnalyzer.BINS];
 
@@ -54,6 +95,8 @@ public class MagnetosphereOrigVisualizer extends JComponent {
     private Pointer engine;
     private ScheduledExecutorService executor;
     private ScheduledFuture<?> task;
+    /** written on {@link #executor} after each control */
+    private volatile Settings settings;
 
     /** the last finished frame, swapped with {@link #back} */
     private volatile BufferedImage front;
@@ -75,13 +118,20 @@ public class MagnetosphereOrigVisualizer extends JComponent {
         this.onFailure = onFailure;
     }
 
+    /** {@link #start(Settings)} with the engine's own settings */
+    public void start() {
+        start(null);
+    }
+
     /**
      * Starts rendering; does nothing when it is running.
      *
+     * @param initial what {@link #getSettings} gave before, null for the engine's own
      * @throws UnsatisfiedLinkError when the library is nowhere
      */
-    public void start() {
+    public void start(Settings initial) {
         if (running) return;
+        settings = initial;
         Magnetosphere lib = Magnetosphere.getInstance();
         running = true;
         executor = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -96,6 +146,8 @@ public class MagnetosphereOrigVisualizer extends JComponent {
                 gl = new OffscreenGL(size.width, size.height);
                 engine = lib.magnetosphere_create(size.width, size.height);
                 lib.magnetosphere_setup_gl(engine, false);
+                if (initial != null) restore(lib, engine, initial);
+                settings = current(lib, engine);
             } catch (Throwable t) {
                 logger.log(Level.ERROR, "no OpenGL context: " + t.getMessage(), t);
                 if (gl != null) gl.close();
@@ -103,7 +155,20 @@ public class MagnetosphereOrigVisualizer extends JComponent {
                 if (onFailure != null) onFailure.run();
             }
         });
+        schedule();
+    }
+
+    private void schedule() {
         task = executor.scheduleAtFixedRate(this::frame, 0, 1_000_000 / FPS, TimeUnit.MICROSECONDS);
+    }
+
+    /**
+     * Stops or resumes making frames, between {@link #start} and {@link #stop}. Asleep the
+     * renderer is kept and the last frame stays up.
+     */
+    public void setSleeping(boolean sleeping) {
+        if (!running || sleeping == task.isCancelled()) return;
+        if (sleeping) task.cancel(false); else schedule();
     }
 
     /** stops rendering and frees the engine; does nothing when it is not running */
@@ -160,6 +225,11 @@ public class MagnetosphereOrigVisualizer extends JComponent {
         call(Magnetosphere::magnetosphere_track_changed);
     }
 
+    /** the settings as they are now, or as they last were when stopped; null before the first start */
+    public Settings getSettings() {
+        return settings;
+    }
+
     /** the last finished frame, or null before the first one */
     public BufferedImage getFrame() {
         return front;
@@ -170,7 +240,7 @@ public class MagnetosphereOrigVisualizer extends JComponent {
      * p slow-mo, c auto-cycle on song change, r reset, / or ? the help panel, i track info.
      */
     public void keyPressed(char key) {
-        call((lib, e) -> lib.magnetosphere_key_pressed(e, (byte) key));
+        call((lib, e) -> press(lib, e, key));
     }
 
     public void setMode(int mode) {
@@ -181,7 +251,41 @@ public class MagnetosphereOrigVisualizer extends JComponent {
     private void call(BiConsumer<Magnetosphere, Pointer> c) {
         ScheduledExecutorService ex = executor;
         if (ex == null) return;
-        ex.execute(() -> { if (engine != null) c.accept(Magnetosphere.getInstance(), engine); });
+        ex.execute(() -> {
+            if (engine == null) return;
+            Magnetosphere lib = Magnetosphere.getInstance();
+            c.accept(lib, engine);
+            settings = current(lib, engine);
+        });
+    }
+
+    /** sends a key, following what it does to the values the library does not tell */
+    private static void press(Magnetosphere lib, Pointer engine, char key) {
+        lib.magnetosphere_key_pressed(engine, (byte) key);
+        switch (key) {
+            case 'a' -> particles = Math.min(particles + PARTICLES_STEP, PARTICLES_MAX);
+            case 's' -> { if (particles > PARTICLES_STEP) particles -= PARTICLES_STEP; }
+            case 'r' -> particles = PARTICLES;
+            case 'c' -> autoCycle = !autoCycle;
+            default -> {}
+        }
+    }
+
+    private static Settings current(Magnetosphere lib, Pointer engine) {
+        return new Settings(lib.magnetosphere_get_mode(engine), lib.magnetosphere_get_sound_multi(engine),
+                particles, Magnetosphere.isSlowMo(), autoCycle);
+    }
+
+    /** brings the engine, whatever an earlier one left in the globals, to {@code s} by its keys */
+    private static void restore(Magnetosphere lib, Pointer engine, Settings s) {
+        lib.magnetosphere_set_mode(engine, s.mode());
+        if (Magnetosphere.isSlowMo() != s.slowMo()) press(lib, engine, 'p');
+        if (autoCycle != s.autoCycle()) press(lib, engine, 'c');
+        long steps = Math.round(Math.log(s.sensitivity() / lib.magnetosphere_get_sound_multi(engine)) / Math.log(SENSITIVITY_STEP));
+        for (long i = Math.min(Math.abs(steps), 100); i > 0; i--) press(lib, engine, steps > 0 ? '+' : '-');
+        int target = Math.clamp(s.particles(), 0, PARTICLES_MAX);
+        while (target - particles > PARTICLES_STEP / 2) press(lib, engine, 'a');
+        while (particles - target > PARTICLES_STEP / 2 && particles > PARTICLES_STEP) press(lib, engine, 's');
     }
 
     @Override

@@ -2679,6 +2679,17 @@ public class Setting implements Serializable, Cloneable {
             viewSize.put(id, d.width + "," + d.height);
         }
 
+        /** the settings a visualizer keeps for its next open, id -> its own text */
+        private Map<String, String> viewParams = new HashMap<>();
+
+        public Map<String, String> getViewParams() {
+            return viewParams;
+        }
+
+        public void setViewParams(Map<String, String> value) {
+            viewParams = value != null ? value : new HashMap<>();
+        }
+
         /** whether a provider view was open when the player exited */
         public boolean isOpen(String id, int chipId) {
             String s = viewOpen.get(id);
@@ -2763,6 +2774,7 @@ public class Setting implements Serializable, Cloneable {
             location.viewPos = new HashMap<>(this.viewPos);
             location.viewOpen = new HashMap<>(this.viewOpen);
             location.viewSize = new HashMap<>(this.viewSize);
+            location.viewParams = new HashMap<>(this.viewParams);
             location.playMode = this.playMode;
             location.masterFader = this.masterFader;
             location.playListLang = this.playListLang;

@@ -329,6 +329,7 @@ you can select a chip implementation variant by number.
  * ~~vst, separate into new project (merge from arcoflex056)~~
  * ~~playlist undo deletion~~
  * ~~[.fur](https://github.com/tildearrow/furnace/blob/master/papers/format.md)~~
+ * ~~sleep mode~~
 
 ---
 

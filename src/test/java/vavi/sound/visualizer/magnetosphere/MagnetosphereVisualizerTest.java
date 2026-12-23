@@ -16,8 +16,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -96,6 +98,80 @@ class MagnetosphereVisualizerTest {
             assertTrue(sum > 0, "frame is black");
         } finally {
             lib.mv_destroy(h);
+        }
+    }
+
+    /** asleep no frame is made and the last one stays, awake they come again */
+    @Test
+    void sleepStopsTheFrames() throws Exception {
+        try {
+            MusicVisualizer.getInstance();
+        } catch (UnsatisfiedLinkError e) {
+            assumeTrue(false, "no library: " + e.getMessage());
+        }
+        MagnetosphereVisualizer v = new MagnetosphereVisualizer();
+        v.setSize(320, 200);
+        v.start();
+        try {
+            awaitOtherFrame(v, null);
+            v.setSleeping(true);
+            Thread.sleep(200); // one may have been under way
+            BufferedImage last = v.getFrame();
+            assertNotNull(last);
+            Thread.sleep(300);
+            assertSame(last, v.getFrame());
+            v.setSleeping(false);
+            awaitOtherFrame(v, last);
+        } finally {
+            v.stop();
+        }
+    }
+
+    private static void awaitOtherFrame(MagnetosphereVisualizer v, BufferedImage than) throws Exception {
+        long end = System.nanoTime() + 10_000_000_000L;
+        while (v.getFrame() == than) {
+            assertTrue(System.nanoTime() < end, "no frame");
+            Thread.sleep(1);
+        }
+    }
+
+    /** what the keys set comes back in the next renderer, through the text it is saved as */
+    @Test
+    void settingsComeBack() throws Exception {
+        try {
+            MusicVisualizer.getInstance();
+        } catch (UnsatisfiedLinkError e) {
+            assumeTrue(false, "no library: " + e.getMessage());
+        }
+        assertNull(MagnetosphereVisualizer.Settings.parse(null));
+        assertNull(MagnetosphereVisualizer.Settings.parse("x,true"));
+        MagnetosphereVisualizer v = new MagnetosphereVisualizer();
+        v.setSize(320, 200);
+        v.start();
+        v.setMode(4);
+        v.cycleMode();
+        v.toggleNebula();
+        var expected = new MagnetosphereVisualizer.Settings(5, false);
+        awaitSettings(v, expected);
+        v.stop();
+        String saved = v.getSettings().toString();
+
+        v = new MagnetosphereVisualizer();
+        v.setSize(320, 200);
+        v.start(MagnetosphereVisualizer.Settings.parse(saved));
+        try {
+            awaitOtherFrame(v, null); // by now they are the renderer's, not the ones given
+            assertEquals(expected, v.getSettings());
+        } finally {
+            v.stop();
+        }
+    }
+
+    private static void awaitSettings(MagnetosphereVisualizer v, MagnetosphereVisualizer.Settings s) throws Exception {
+        long end = System.nanoTime() + 10_000_000_000L;
+        while (!s.equals(v.getSettings())) {
+            assertTrue(System.nanoTime() < end, "settings are " + v.getSettings());
+            Thread.sleep(1);
         }
     }
 }

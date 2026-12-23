@@ -34,7 +34,7 @@ import vavi.sound.visualizer.magnetosphere.MusicVisualizer;
 
 /**
  * The window of {@link MagnetosphereVisualizer}: feeds it the player's samples, and keeps its
- * place and size.
+ * place, size and settings.
  * <p>
  * keys: p palette, m mode, n nebula, b burst, o orbs, up/down sensitivity, space pause, esc leaves
  * fullscreen, or closes when not in it. Leaving the native fullscreen goes through
@@ -56,6 +56,8 @@ public class FormMagnetosphere extends JFrame {
     private Rectangle normalBounds;
     /** takes the bounds once they stop changing: the fullscreen animation passes through others */
     private final Timer boundsSettle = new Timer(1000, e -> keepBounds());
+
+    private final SleepMode sleepMode = new SleepMode(this, view::setSleeping);
 
     /** pauses the player as the main window does, set by {@link #open} */
     private Runnable pause;
@@ -115,8 +117,9 @@ public class FormMagnetosphere extends JFrame {
         MacFullScreen.toggle(this);
     }
 
-    /** where and how large this was when not fullscreen, for the next open */
+    /** the settings, and where and how large this was when not fullscreen, for the next open */
     void remember(Setting.Location location) {
+        if (view.getSettings() != null) location.getViewParams().put(KEY, view.getSettings().toString());
         if (normalBounds == null) return;
         location.setPos(KEY, 0, normalBounds.getLocation());
         location.setSize(KEY, normalBounds.getSize());
@@ -154,7 +157,8 @@ public class FormMagnetosphere extends JFrame {
         if (at != null) this.setLocation(at); else this.setLocationRelativeTo(null);
         normalBounds = getBounds();
 
-        view.start();
+        view.start(MagnetosphereVisualizer.Settings.parse(Setting.getInstance().getLocation().getViewParams().get(KEY)));
+        sleepMode.opened();
         this.setVisible(true);
         view.requestFocusInWindow();
     }
@@ -166,6 +170,7 @@ public class FormMagnetosphere extends JFrame {
         keepBounds();
         remember(Setting.getInstance().getLocation());
 
+        sleepMode.closed();
         view.stop();
         this.setVisible(false);
         this.dispose();
@@ -178,6 +183,7 @@ public class FormMagnetosphere extends JFrame {
     public void start(Audio audio) {
         if (!view.isRunning()) return;
         view.reset();
+        sleepMode.started();
         this.setTitle(title(audio));
     }
 

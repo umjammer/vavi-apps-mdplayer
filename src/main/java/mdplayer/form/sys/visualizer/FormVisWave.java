@@ -20,6 +20,7 @@ import javax.swing.JToggleButton;
 import javax.swing.JToolBar;
 import javax.swing.Timer;
 
+import mdplayer.Audio;
 import mdplayer.Common;
 import mdplayer.Setting;
 import mdplayer.form.FormBase;
@@ -47,6 +48,10 @@ public class FormVisWave extends FormBase {
 
     // not load(): that reads the file again into the one shared instance
     public Setting setting = Setting.getInstance();
+
+    private final SleepMode sleepMode = new SleepMode(this, sleeping -> {
+        if (sleeping) this.timer1.stop(); else this.timer1.start();
+    });
 
     /** where in {@link #buf} the next sample goes */
     private int writeIndex;
@@ -86,6 +91,7 @@ public class FormVisWave extends FormBase {
         FormMain.checkAndSetForm(this);
         this.setVisible(true);
         timer1.start();
+        sleepMode.opened();
     }
 
     /**
@@ -103,6 +109,7 @@ public class FormVisWave extends FormBase {
 
     /** nothing is drawn while hidden, the timer only runs while this is on the screen */
     private void hideWindow() {
+        sleepMode.closed();
         timer1.stop();
         this.setVisible(false);
     }
@@ -470,6 +477,7 @@ public class FormVisWave extends FormBase {
             }
         }
 
+        @Override public void start(Audio audio) { if (form != null) form.sleepMode.started(); }
         @Override public void push(short left, short right) { if (form != null) form.push(left, right); }
     }
 }

@@ -6,25 +6,35 @@
 
 package mdplayer.driver.mfi.synth;
 
+import java.io.IOException;
 import java.util.EnumSet;
 import java.util.Set;
-import javax.sound.midi.MidiUnavailableException;
-import javax.sound.midi.Synthesizer;
-import javax.sound.sampled.AudioInputStream;
+import javax.sound.midi.Receiver;
 
+import mdplayer.driver.mfi.MldSynth;
 import vavi.sound.faith.FaithRom;
+import vavi.sound.fuetrek.FuetrekRom;
+import vavi.sound.fuetrek.UcsAudioEngine;
+import vavi.sound.fuetrek.UcsWaveBank;
 import vavi.sound.mfi.MfiChip;
-import vavi.sound.midi.fuetrek.FuetrekSynthesizer;
+import vavi.sound.mfi.fuetrek.FuetrekMfiSynthesizer.FuetrekMfiReceiver;
 
 
 /**
- * The fuetrek sound source ({@link FuetrekSynthesizer}), the preset tones out of the authoring
+ * The fuetrek sound source ({@link UcsAudioEngine}), the preset tones out of the authoring
  * tool's {@code rt_synth_4.dll}.
+ * <p>
+ * The sum of the voices is taken as it is, not cut to 16 bit: a dense song goes well over that,
+ * and {@link mdplayer.driver.mfi.MldDriver} turns it down before it cuts.
  *
  * @author <a href="mailto:umjammer@gmail.com">Naohide Sano</a> (nsano)
  * @version 0.00 2026-09-19 nsano initial version <br>
+ *          0.01 2026-12-22 nsano renders uncut <br>
  */
-public class FuetrekMldSynth extends StreamMldSynth {
+public class FuetrekMldSynth implements MldSynth {
+
+    private UcsAudioEngine engine;
+    private Receiver receiver;
 
     @Override
     public String getName() {
@@ -57,18 +67,31 @@ public class FuetrekMldSynth extends StreamMldSynth {
     }
 
     @Override
-    protected Synthesizer createSynthesizer() {
-        return new FuetrekSynthesizer();
+    public void open() throws IOException {
+        UcsWaveBank.getInstance().clear();
+        engine = new UcsAudioEngine(FuetrekRom.getInstance(), false);
+        // it handles the vavi-sound exclusives (UCS waves, adpcm) itself
+        receiver = new FuetrekMfiReceiver(engine);
     }
 
     @Override
-    protected AudioInputStream openStream(Synthesizer synthesizer) throws MidiUnavailableException {
-        return ((FuetrekSynthesizer) synthesizer).openStream();
+    public Receiver getReceiver() {
+        return receiver;
     }
 
-    /** it handles the vavi-sound exclusives (UCS waves, adpcm) itself */
     @Override
-    protected boolean needsMfiReceiver() {
-        return false;
+    public int getSampleRate() {
+        return UcsAudioEngine.SAMPLE_RATE;
+    }
+
+    @Override
+    public void render(int[] left, int[] right, int frames) {
+        engine.render(left, right, frames);
+    }
+
+    @Override
+    public void close() {
+        if (receiver != null) receiver.close();
+        if (engine != null) engine.close();
     }
 }

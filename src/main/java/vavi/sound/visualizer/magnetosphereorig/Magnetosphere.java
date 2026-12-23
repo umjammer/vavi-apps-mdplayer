@@ -7,6 +7,7 @@
 package vavi.sound.visualizer.magnetosphereorig;
 
 import java.io.File;
+import java.lang.reflect.Proxy;
 
 import com.sun.jna.Library;
 import com.sun.jna.Native;
@@ -54,6 +55,15 @@ public interface Magnetosphere extends Library {
     int magnetosphere_get_gravity_count(Pointer engine);
     float magnetosphere_get_sound_multi(Pointer engine);
     boolean magnetosphere_get_info_panel_visible(Pointer engine);
+
+    /**
+     * Whether slow-mo is on. The header has no getter for it and the engine throws dice for it at
+     * every mode change, so this reads the first member of the exported {@code gMode}.
+     */
+    static boolean isSlowMo() {
+        Library.Handler handler = (Library.Handler) Proxy.getInvocationHandler(getInstance());
+        return handler.getNativeLibrary().getGlobalVariableAddress("gMode").getByte(0) != 0;
+    }
 
     /** loads once, throws {@link UnsatisfiedLinkError} when the library is nowhere */
     static Magnetosphere getInstance() {

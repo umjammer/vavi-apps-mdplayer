@@ -324,6 +324,13 @@ class FormPlayListTest {
         call("tsmiA_Click", new Class<?>[] {java.awt.event.ActionEvent.class}, new java.awt.event.ActionEvent(item, 0, ""));
         assertEquals("C", playList.getMusics().get(1).type);
         assertEquals("-", playList.getMusics().get(0).type);
+
+        // and back to none, by the item in the menu
+        Field menu = FormPlayList.class.getDeclaredField("typeSettingsToolStripMenuItem");
+        menu.setAccessible(true);
+        javax.swing.JMenuItem none = ((javax.swing.JMenu) menu.get(form)).getItem(0);
+        SwingUtilities.invokeAndWait(none::doClick);
+        assertEquals("-", playList.getMusics().get(1).type);
     }
 
     /** a song dropped under the one playing is the next one, and so is the song after it */

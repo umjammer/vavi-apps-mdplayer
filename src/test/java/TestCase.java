@@ -159,6 +159,9 @@ class TestCase {
     @Property(name = "multi.2")
     String multi2;
 
+    @Property(name = "mdplayer.mfi.chip.default")
+    String mfiChip = "random";
+
     @Property
     String effects;
 
@@ -242,8 +245,8 @@ Debug.println("settings\n" +
         "mdplayer.variant.ymf262: " + System.getProperty("mdplayer.variant.ymf262") + "\n" +
         "mdplayer.variant.ym2151: " + System.getProperty("mdplayer.variant.ym2151"));
 
-        System.setProperty("mdplayer.mfi.chip.default", "random");
-        System.setProperty("vavi.sound.mobile.AudioEngine.disabled", "true");
+        System.setProperty("mdplayer.mfi.chip.default", mfiChip); // mfi chip
+        System.setProperty("vavi.sound.mobile.AudioEngine.disabled", "true"); // mfi audio engine
 
         // the end-of-song detection in Audio#play() reads these: loop this many times, then fade out
         Setting.getInstance().getOther().setUseLoopTimes(loopTimes > 0);

@@ -83,6 +83,7 @@ public class AyDriver extends BaseDriver {
                     },
                     () -> plugin.chipRegister.chip(ZxBeepChip.class).write(0, -1, -1, -1, model)
             );
+            resetChip();
         } catch (Exception e) {
             throw new IllegalStateException("Driver initialization failed.", e);
         }
@@ -97,6 +98,20 @@ public class AyDriver extends BaseDriver {
 logger.log(Level.DEBUG, "songlength: %.1fs".formatted(songLengthMs / 1000d));
             playtimeDetected = true;
             totalCounter = (long) songLengthMs * Common.VGMProcSampleRate / 1000L;
+        }
+    }
+
+    /**
+     * Puts the AY into the state its reset line leaves it in, every register zero.
+     * <p>
+     * That is a mixer with all the channels open, and there are tunes that count on it and never
+     * write register 7 at all. The emulators do not agree on it: fmgen starts with the mixer shut
+     * (#FF), on which such a tune is nothing but the clicks of its volume writes.
+     */
+    private void resetChip() {
+        // the two behind these are the i/o ports, which make no sound
+        for (int r = 0; r < 14; r++) {
+            plugin.chipRegister.chip(Ay8910Chip.class).write(0, r, 0, model);
         }
     }
 
