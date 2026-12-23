@@ -25,9 +25,10 @@ import mdplayer.Audio;
  * nothing and leaves its last picture up.
  * <p>
  * It falls asleep {@link #STOP_DELAY} after the player stopped, and when the player goes behind
- * another application or its own window is minimized. It wakes up when a song starts, and when the
- * player comes to the front, or its own window is restored, while a song is playing; a paused song
- * counts as playing.
+ * another application or its own window is minimized. It wakes up when a song starts while
+ * it can be seen, and when the player comes to the front, or its own window is restored, while a
+ * song is playing; a paused song counts as playing. A song starting while it is out of sight, as
+ * the next one of the play list does, leaves it asleep.
  * <p>
  * Which of the player's windows is the active one makes no difference: {@link
  * mdplayer.form.WindowGroup} brings them all to the front together. Doing so passes the activation
@@ -61,19 +62,19 @@ class SleepMode {
     private final LongSupplier clock;
 
     private final Timer poll = new Timer(POLL_INTERVAL, e -> poll());
-    private final Timer settle = new Timer(SETTLE_DELAY, e -> hidden());
+    private final Timer settle = new Timer(SETTLE_DELAY, e -> behind());
 
     /** any window of the player, dialogs too */
     private final PropertyChangeListener activeWindowListener = e -> activeChanged(e.getNewValue() != null);
 
     /** the window is minimized */
     private boolean iconified;
+    /** the player is behind another application */
+    private boolean behind;
 
     /** between {@link #opened} and {@link #closed} */
     private boolean open;
     private boolean sleeping;
-    /** asleep because the player stopped, so a song that turns out to be playing wakes it */
-    private boolean byStop;
     /** when a song was last known to be playing, or this was opened */
     private long lastPlaying;
 
@@ -101,8 +102,8 @@ class SleepMode {
     void opened() {
         open = true;
         sleeping = false;
-        byStop = false;
         iconified = false;
+        behind = false;
         lastPlaying = clock.getAsLong();
         poll.start();
         KeyboardFocusManager kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager();
@@ -127,14 +128,15 @@ class SleepMode {
         }
         // it may take a while to load, the delay is counted from here again
         lastPlaying = clock.getAsLong();
-        wake();
+        if (visible()) wake();
     }
 
     /** @param active whether one of the player's windows is the active one now */
     void activeChanged(boolean active) {
         if (active) {
             settle.stop();
-            if (!iconified) shown();
+            behind = false;
+            shown();
         } else if (open) {
             settle.restart();
         }
@@ -142,27 +144,32 @@ class SleepMode {
 
     void iconified(boolean iconified) {
         this.iconified = iconified;
-        if (iconified) hidden(); else shown();
+        if (iconified) sleep(); else shown();
+    }
+
+    private boolean visible() {
+        return !iconified && !behind;
     }
 
     private void shown() {
-        if (playing.getAsBoolean()) {
+        if (visible() && playing.getAsBoolean()) {
             lastPlaying = clock.getAsLong();
             wake();
         }
     }
 
-    private void hidden() {
-        sleep(false);
+    private void behind() {
+        behind = true;
+        sleep();
     }
 
     void poll() {
         if (playing.getAsBoolean()) {
             lastPlaying = clock.getAsLong();
-            // it took longer than the delay to load
-            if (byStop) wake();
+            // it took longer than the delay to load, or came into sight while loading
+            if (visible()) wake();
         } else if (clock.getAsLong() - lastPlaying >= STOP_DELAY) {
-            sleep(true);
+            sleep();
         }
     }
 
@@ -170,17 +177,15 @@ class SleepMode {
         return sleeping;
     }
 
-    private void sleep(boolean byStop) {
+    private void sleep() {
         if (!open || sleeping) return;
         sleeping = true;
-        this.byStop = byStop;
         sleeper.accept(true);
     }
 
     private void wake() {
         if (!open || !sleeping) return;
         sleeping = false;
-        byStop = false;
         sleeper.accept(false);
     }
 }

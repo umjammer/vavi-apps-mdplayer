@@ -120,13 +120,58 @@ class SleepModeTest {
 
     @Test
     void songStartWakes() throws Exception {
-        active(false);
-        settle();
+        pollAfter(SleepMode.STOP_DELAY);
         assertTrue(mode.isSleeping());
         start();
         assertFalse(mode.isSleeping());
         // the whole delay again from the start
         pollAfter(SleepMode.STOP_DELAY - 1);
+        assertFalse(mode.isSleeping());
+    }
+
+    /** the play list going on to the next song */
+    @Test
+    void songStartOutOfSightDoesNotWake() throws Exception {
+        playing = true;
+        active(false);
+        settle();
+        playing = false;
+        start();
+        playing = true;
+        pollAfter(1000);
+        assertEquals(List.of(true), calls);
+        active(true);
+        assertFalse(mode.isSleeping());
+
+        mode.iconified(true);
+        start();
+        pollAfter(1000);
+        assertTrue(mode.isSleeping());
+        mode.iconified(false);
+        assertFalse(mode.isSleeping());
+    }
+
+    /** asleep since the player stopped, then sent behind: a song does not wake it there either */
+    @Test
+    void stoppedThenBehindStaysAsleep() throws Exception {
+        pollAfter(SleepMode.STOP_DELAY);
+        active(false);
+        settle();
+        start();
+        playing = true;
+        pollAfter(1000);
+        assertEquals(List.of(true), calls);
+    }
+
+    @Test
+    void comingToFrontWhileLoadingWakesOncePlaying() throws Exception {
+        active(false);
+        settle();
+        start();
+        active(true);
+        assertTrue(mode.isSleeping());
+        playing = true;
+        pollAfter(1000);
         assertFalse(mode.isSleeping());
     }
 
